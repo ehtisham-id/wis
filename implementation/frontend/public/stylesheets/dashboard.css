@@ -122,8 +122,8 @@
     .page { display: none; height: 100%; padding: 1.2rem; overflow-y: auto; overflow-x: hidden; flex-direction: column; gap: 1rem; min-height: 0; }
     .page.active { display: flex; }
 
-    /* Dashboard is special — no page scroll, uses grid */
-    #page-dashboard { display: none; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: minmax(360px, 1fr) auto; gap: 1rem; padding: 1.2rem; overflow: hidden; }
+    /* Dashboard uses a grid and scrolls when its panels exceed the viewport. */
+    #page-dashboard { display: none; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: minmax(360px, 1fr) auto; gap: 1rem; padding: 1.2rem; overflow-x: hidden; overflow-y: auto; }
     #page-dashboard.active { display: grid; }
 
     /* ============ CARDS & SECTIONS ============ */
@@ -450,7 +450,7 @@
       #page-dashboard { grid-template-columns: minmax(0, 1fr) 300px; }
     }
     @media (max-width: 1100px) {
-      #page-dashboard { grid-template-columns: 1fr; grid-template-rows: auto auto auto; overflow-y: auto; height: auto; }
+      #page-dashboard { grid-template-columns: 1fr; grid-template-rows: auto auto auto; }
       .bottom-row { grid-template-columns: 1fr; height: auto; }
       .bottom-row .card { min-height: 200px; }
       .explorer-layout { grid-template-columns: 1fr; }
