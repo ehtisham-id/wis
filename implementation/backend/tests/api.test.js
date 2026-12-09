@@ -1,0 +1,186 @@
+const assert = require('node:assert/strict');
+const { after, before, test } = require('node:test');
+const app = require('../app');
+const simulationRuntime = require('../services/simulationRuntime');
+
+let server;
+let baseUrl;
+
+before(async () => {
+  server = app.listen(0);
+  await new Promise((resolve) => server.once('listening', resolve));
+  baseUrl = `http://127.0.0.1:${server.address().port}/api`;
+});
+
+after(async () => {
+  simulationRuntime.stop();
+  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+});
+
+test('lists and filters seeded animals with cursor pagination', async () => {
+  const homepage = await fetch(baseUrl.replace('/api', '/'));
+  assert.equal(homepage.status, 200);
+  assert.match(await homepage.text(), /<h1>WIS<\/h1>/);
+  const frontendScript = await fetch(baseUrl.replace('/api', '/index.js'));
+  assert.equal(frontendScript.status, 200);
+  assert.match(await frontendScript.text(), /\/animals\?limit=100/);
+
+  const health = await fetch(`${baseUrl}/health`);
+  assert.equal(health.status, 200);
+  assert.equal((await health.json()).status, 'ok');
+
+  const firstPage = await fetch(`${baseUrl}/animals?limit=2`);
+  assert.equal(firstPage.status, 200);
+  const page = await firstPage.json();
+  assert.equal(page.total, 6);
+  assert.equal(page.items.length, 2);
+  assert.ok(page.nextCursor);
+
+  const secondPage = await fetch(`${baseUrl}/animals?limit=2&cursor=${encodeURIComponent(page.nextCursor)}`);
+  const next = await secondPage.json();
+  assert.equal(next.items.length, 2);
+  assert.notEqual(next.items[0].id, page.items[0].id);
+
+  const filtered = await fetch(`${baseUrl}/animals?species=deer&search=fawn`);
+  const filteredBody = await filtered.json();
+  assert.equal(filteredBody.total, 1);
+  assert.equal(filteredBody.items[0].id, 'DEER-001');
+});
+
+test('returns history, observations, alerts, zones, and analytics in API shapes', async () => {
+  const [detail, history, observations, alerts, zones, analytics] = await Promise.all([
+    fetch(`${baseUrl}/animals/COW-001`),
+    fetch(`${baseUrl}/animals/COW-001/history?limit=5`),
+    fetch(`${baseUrl}/observations?animalId=COW-001`),
+    fetch(`${baseUrl}/alerts?status=Open`),
+    fetch(`${baseUrl}/zones`),
+    fetch(`${baseUrl}/analytics`),
+  ]);
+  assert.equal(detail.status, 200);
+  assert.equal((await detail.json()).id, 'COW-001');
+  const historyBody = await history.json();
+  assert.equal(historyBody.points.length, 5);
+  assert.equal(typeof historyBody.summary.distanceKm, 'number');
+  assert.equal((await observations.json()).items.length, 24);
+  const heartRateOnly = await fetch(`${baseUrl}/observations?animalId=COW-001&metric=hr`);
+  const heartRatePoint = (await heartRateOnly.json()).items[0];
+  assert.equal(heartRatePoint.temperature, null);
+  assert.equal(typeof heartRatePoint.heartRate, 'number');
+  assert.ok((await alerts.json()).items.every((item) => item.status === 'Open'));
+  assert.equal((await zones.json()).items.length, 6);
+  const analyticsBody = await analytics.json();
+  assert.equal(analyticsBody.totalAnimals, 6);
+  assert.equal(analyticsBody.healthy, 6);
+  assert.equal(typeof analyticsBody.speciesCounts.Cow, 'number');
+});
+
+test('creates prototype entities, updates tasks, and validates request bodies', async () => {
+  const animalResponse = await fetch(`${baseUrl}/animals`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      species: 'Deer', name: 'New Fawn', breed: 'White-tailed', gender: 'Unknown',
+      age: 1, weight: 30, zoneId: 'zone1',
+    }),
+  });
+  assert.equal(animalResponse.status, 201);
+  const animal = await animalResponse.json();
+  assert.equal(animal.id, 'DEER-002');
+  assert.equal(typeof animal.createdAt, 'string');
+
+  const incidentResponse = await fetch(`${baseUrl}/incidents`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'Observation', animal: null, zoneId: 'zone1', description: 'Test incident' }),
+  });
+  assert.equal(incidentResponse.status, 201);
+  assert.equal((await incidentResponse.json()).zone, 'North Field');
+
+  const taskResponse = await fetch(`${baseUrl}/tasks`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: 'Test task', zone: 'Zone 1', priority: 'low', due: '5:00 PM' }),
+  });
+  assert.equal(taskResponse.status, 201);
+  const task = await taskResponse.json();
+  const patchResponse = await fetch(`${baseUrl}/tasks/${task.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ done: true }),
+  });
+  assert.equal((await patchResponse.json()).done, true);
+
+  const invalid = await fetch(`${baseUrl}/animals`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Missing fields' }),
+  });
+  assert.equal(invalid.status, 400);
+  assert.equal((await invalid.json()).field, 'species');
+});
+
+test('lists and creates tasks, devices, users, and zones', async () => {
+  const taskListResponse = await fetch(`${baseUrl}/tasks`);
+  const taskList = await taskListResponse.json();
+  assert.equal(taskList.total, taskList.items.length);
+  assert.ok(taskList.total >= 7);
+
+  const requests = [
+    ['/devices', { id: 'TEST-DEVICE', animal: null, type: 'Camera Trap' }],
+    ['/users', { name: 'Test User', email: 'test@example.org', role: 'Researcher' }],
+    ['/zones', {
+      name: 'Test Zone', color: '#123456', center: { lat: 1, lng: 2 },
+      bounds: [[0, 1], [1, 2]],
+    }],
+  ];
+  for (const [path, body] of requests) {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    assert.equal(response.status, 201);
+  }
+
+  const [devices, users, zones] = await Promise.all([
+    fetch(`${baseUrl}/devices`),
+    fetch(`${baseUrl}/users`),
+    fetch(`${baseUrl}/zones`),
+  ]);
+  assert.equal((await devices.json()).total, 9);
+  const userItems = (await users.json()).items;
+  assert.equal(userItems.length, 6);
+  assert.deepEqual(
+    new Set(userItems.map((user) => user.role)),
+    new Set(['Admin', 'Data Entry Operator', 'Researcher', 'Government Official', 'Developer']),
+  );
+  assert.equal((await zones.json()).items.length, 7);
+
+  const unsupportedRole = await fetch(`${baseUrl}/users`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Unsupported Role', email: 'role@example.org', role: 'Field Officer' }),
+  });
+  assert.equal(unsupportedRole.status, 400);
+  assert.equal((await unsupportedRole.json()).field, 'role');
+});
+
+test('reads and updates simulator status through the API', async () => {
+  const initial = await fetch(`${baseUrl}/simulation`);
+  assert.equal((await initial.json()).running, false);
+
+  const started = await fetch(`${baseUrl}/simulation`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ running: true }),
+  });
+  assert.equal((await started.json()).running, true);
+
+  const invalid = await fetch(`${baseUrl}/simulation`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ running: 'yes' }),
+  });
+  assert.equal(invalid.status, 400);
+  assert.equal((await invalid.json()).field, 'running');
+});
