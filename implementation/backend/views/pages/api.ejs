@@ -1,0 +1,82 @@
+<!-- ===== RESEARCHER — API ===== -->
+      <div class="page" id="page-api">
+        <div class="page-header"><div><h2>Researcher API</h2><p>Programmatic access to wildlife data</p></div></div>
+
+        <div class="research-banner">
+          <div class="research-banner-icon"><i class="fas fa-flask"></i></div>
+          <div style="flex:1; min-width:200px;">
+            <h3>Researcher Access Active</h3>
+            <p>You have read-only access to approved datasets. All requests are logged.</p>
+          </div>
+        </div>
+
+        <div class="api-key-box">
+          <code id="apiKey">sk_live_wld_7f8e9d2c4b6a1e3f5d7c9b0a2e4f6d8c</code>
+          <button class="filter-btn active" id="copyKeyBtn"><i class="fas fa-copy"></i> Copy</button>
+          <button class="filter-btn" id="regenerateKeyBtn"><i class="fas fa-sync"></i> Regenerate</button>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-card"><div class="stat-card-label">Requests Today</div><div class="stat-card-value">1,847</div><div class="stat-card-sub">+12% vs yesterday</div></div>
+          <div class="stat-card"><div class="stat-card-label">Rate Limit</div><div class="stat-card-value">1,000<small style="font-size:0.9rem;">/hr</small></div><div class="stat-card-sub">current tier</div></div>
+          <div class="stat-card"><div class="stat-card-label">Data Points</div><div class="stat-card-value">2.4<small style="font-size:0.9rem;">M</small></div><div class="stat-card-sub">available</div></div>
+          <div class="stat-card"><div class="stat-card-label">Last Export</div><div class="stat-card-value" style="font-size:1.2rem; padding-top:0.4rem;">2h ago</div><div class="stat-card-sub">CSV download</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title"><i class="fas fa-download"></i> Download Historical Data</div></div>
+          <div class="download-grid">
+            <div class="download-card" data-download="movement"><div class="download-card-icon"><i class="fas fa-route"></i></div><div class="download-card-info"><h4>Movement Data</h4><p>GPS trail · 30 days · CSV</p></div></div>
+            <div class="download-card" data-download="health"><div class="download-card-icon"><i class="fas fa-heartbeat"></i></div><div class="download-card-info"><h4>Health Records</h4><p>Vitals · 90 days · CSV</p></div></div>
+            <div class="download-card" data-download="activity"><div class="download-card-icon"><i class="fas fa-chart-line"></i></div><div class="download-card-info"><h4>Activity Log</h4><p>Behavior · 30 days · CSV</p></div></div>
+            <div class="download-card" data-download="full"><div class="download-card-icon"><i class="fas fa-database"></i></div><div class="download-card-info"><h4>Complete Dataset</h4><p>All records · CSV</p></div></div>
+            <div class="download-card" data-download="analytics"><div class="download-card-icon"><i class="fas fa-chart-bar"></i></div><div class="download-card-info"><h4>Analytics Report</h4><p>Summary · CSV</p></div></div>
+            <div class="download-card" data-download="json"><div class="download-card-icon"><i class="fas fa-code"></i></div><div class="download-card-info"><h4>JSON Export</h4><p>Structured format</p></div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title"><i class="fas fa-flask"></i> API Data Explorer</div></div>
+          <div class="explorer-layout">
+            <div class="query-panel">
+              <div><label class="form-label-sm">Endpoint</label>
+                <select class="form-input-sm" id="explorerEndpoint">
+                  <option value="/api/animals">/api/animals</option>
+                  <option value="/api/analytics">/api/analytics</option>
+                  <option value="/api/alerts">/api/alerts</option>
+                  <option value="/api/animals/MARK-001">/api/animals/MARK-001</option>
+                </select>
+              </div>
+              <div><label class="form-label-sm">Query Params</label>
+                <input type="text" class="form-input-sm" id="explorerParams" placeholder="zone=zone1&limit=10">
+              </div>
+              <div><label class="form-label-sm">Response Format</label>
+                <select class="form-input-sm" id="explorerFormat">
+                  <option value="json">JSON</option>
+                  <option value="csv">CSV</option>
+                </select>
+              </div>
+              <button class="btn-primary" id="runQueryBtn" style="margin-top:0.3rem;"><i class="fas fa-play"></i> Run Query</button>
+            </div>
+            <div class="response-panel">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.6rem;">
+                <span style="font-size:0.7rem; color:#94a3b8;">Response</span>
+                <span style="font-size:0.68rem; color:#4ade80;" id="explorerStatus">200 OK · 142ms</span>
+              </div>
+              <pre id="explorerOutput">{
+  "hint": "Click 'Run Query' to test the selected endpoint"
+}</pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title"><i class="fas fa-code"></i> Available Endpoints</div></div>
+          <div class="endpoint-row" data-endpoint="/api/animals"><span class="method-badge get">GET</span><span class="endpoint-path">/api/animals</span><span class="endpoint-desc">List all monitored animals</span></div>
+          <div class="endpoint-row" data-endpoint="/api/animals/:id"><span class="method-badge get">GET</span><span class="endpoint-path">/api/animals/:id</span><span class="endpoint-desc">Detailed animal information</span></div>
+          <div class="endpoint-row" data-endpoint="/api/animals/:id/history"><span class="method-badge get">GET</span><span class="endpoint-path">/api/animals/:id/history</span><span class="endpoint-desc">Movement & activity history</span></div>
+          <div class="endpoint-row" data-endpoint="/api/observations"><span class="method-badge get">GET</span><span class="endpoint-path">/api/observations</span><span class="endpoint-desc">Field observations log</span></div>
+          <div class="endpoint-row" data-endpoint="/api/analytics"><span class="method-badge get">GET</span><span class="endpoint-path">/api/analytics</span><span class="endpoint-desc">Aggregated analytics data</span></div>
+          <div class="endpoint-row" data-endpoint="/api/alerts"><span class="method-badge get">GET</span><span class="endpoint-path">/api/alerts</span><span class="endpoint-desc">Active & historical alerts</span></div>
+        </div>
+      </div>

@@ -1,0 +1,32 @@
+<!-- ===== API & INTEGRATIONS ===== -->
+      <div class="page" id="page-integrations">
+        <div class="page-header">
+          <div><h2>API & Integrations</h2><p>Full API keys, endpoints, webhooks, events</p></div>
+        </div>
+        <div class="api-grid-2">
+          <div class="card">
+            <div class="card-header"><div class="card-title"><i class="fas fa-key"></i> API Keys</div><button class="filter-btn active" id="genKeyBtn"><i class="fas fa-plus"></i> Generate</button></div>
+            <div id="apiKeysList"></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title"><i class="fas fa-bolt"></i> Quick Endpoints</div></div>
+            <div class="endpoint-row"><span class="method-badge get">GET</span><span class="endpoint-path">/api/animals</span></div>
+            <div class="endpoint-row"><span class="method-badge get">GET</span><span class="endpoint-path">/api/analytics</span></div>
+            <div class="endpoint-row"><span class="method-badge get">GET</span><span class="endpoint-path">/api/alerts</span></div>
+            <div class="endpoint-row"><span class="method-badge post">POST</span><span class="endpoint-path">/api/incidents</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title"><i class="fas fa-chart-area"></i> API Usage (Last 30 Days)</div></div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:1rem; margin-bottom:1rem;">
+            <div><div class="form-label-sm">Total Requests</div><div style="font-size:1.4rem; font-weight:800; color:#f0f9ff;">12,482</div></div>
+            <div><div class="form-label-sm">Avg Response</div><div style="font-size:1.4rem; font-weight:800; color:#4ade80;">142ms</div></div>
+            <div><div class="form-label-sm">Uptime</div><div style="font-size:1.4rem; font-weight:800; color:#4ade80;">99.8%</div></div>
+          </div>
+          <div style="height:140px;"><canvas id="apiUsageChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title"><i class="fas fa-bell"></i> Recent Webhook Events</div></div>
+          <div id="webhookEvents"></div>
+        </div>
+      </div>
