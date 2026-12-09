@@ -10,17 +10,7 @@
   let searchSequence = 0;
   const searchItems = new Map();
 
-  window.wisApiConnected = false;
-
-  function setApiConnectionStatus(connected) {
-    const statusText = document.getElementById('apiStatusText');
-    const statusDot = document.getElementById('apiStatusDot');
-    if (statusText) statusText.textContent = connected ? 'System Online' : 'Local Demo';
-    if (statusDot) statusDot.classList.toggle('offline', !connected);
-  }
-
   if (window.WIS_INITIAL_STATE?.sampleMode) {
-    window.addEventListener('DOMContentLoaded', () => setApiConnectionStatus(false), { once: true });
     return;
   }
 
@@ -74,7 +64,7 @@
     tasks = state.tasks;
     devices = state.devices.map((device) => ({ ...device, animal: device.animal || '—' }));
     users = state.users;
-    animalTrails = state.histories || animalTrails;
+    animalTrails = { ...animalTrails, ...(state.histories || {}) };
 
     if (!animals.some((animal) => animal.id === selectedAnimalId)) {
       selectedAnimalId = animals[0]?.id;
@@ -87,6 +77,7 @@
     renderTasks();
     renderDevicesTable();
     renderUsersTable();
+    renderRecentActivity();
     updateZoneSelects();
     updateLivePanel();
     if (selectedAnimalId) selectAnimal(selectedAnimalId);
@@ -220,6 +211,7 @@
         renderZoneGrid();
         if (!document.querySelector('.modal-overlay.open')) updateZoneSelects();
       }
+      renderRecentActivity();
       updateLivePanel();
       const activeFilter = document.querySelector('.filter-btn[data-filter].active')?.dataset.filter || 'all';
       renderAnimalsTable(activeFilter);
@@ -236,8 +228,6 @@
       renderAnalytics(analytics);
       setSimulationStatus(simulation.running);
       apiConnected = true;
-      window.wisApiConnected = true;
-      setApiConnectionStatus(true);
       if (document.getElementById('ptab-history').style.display !== 'none' && selectedAnimalId) {
         const history = await request(`/animals/${encodeURIComponent(selectedAnimalId)}/history?limit=200`);
         animalTrails[selectedAnimalId] = history.points.map((point) => ({
@@ -249,8 +239,6 @@
     } catch (error) {
       if (!initialLoadComplete || apiConnected) showError(error);
       apiConnected = false;
-      window.wisApiConnected = false;
-      setApiConnectionStatus(false);
     } finally {
       initialLoadComplete = true;
       refreshInProgress = false;
@@ -260,8 +248,6 @@
   async function refreshAll() {
     await loadAllData();
     apiConnected = true;
-    window.wisApiConnected = true;
-    setApiConnectionStatus(true);
   }
 
   function hideSearchResults() {
@@ -342,8 +328,6 @@
     } catch (error) {
       if (apiConnected) console.warn('WIS search API request failed; using local results:', error);
       apiConnected = false;
-      window.wisApiConnected = false;
-      setApiConnectionStatus(false);
     }
 
     if (sequence === searchSequence) showSearchResults(query, animalItems.slice(0, 8), zoneItems.slice(0, 5));
@@ -596,8 +580,6 @@
   document.addEventListener('DOMContentLoaded', () => {
     refreshAll().catch((error) => {
       apiConnected = false;
-      window.wisApiConnected = false;
-      setApiConnectionStatus(false);
       console.warn('WIS API unavailable; showing local prototype data:', error);
     });
     window.setInterval(refreshLiveData, refreshIntervalMs);

@@ -48,6 +48,9 @@ function createAnimalSimulator({
       phase: 'feeding',
       nextTransitionAt: at + randomBetween(random, 20_000, 45_000),
       lastHistoryAt: at,
+      heartRatePhase: null,
+      nextHeartRateTargetAt: at,
+      heartRateTarget: animal.hr,
     };
     states.set(animal.id, state);
     await animalModel.update(animal.id, {
@@ -125,10 +128,23 @@ function createAnimalSimulator({
 
   async function updateHeartRate(animal, state, elapsedSeconds, at) {
     if (elapsedSeconds <= 0) return;
-    const [minimum, maximum] = getHeartRateRange(animal.species, state.phase === 'walking');
-    const target = (minimum + maximum) / 2 + Math.sin(at / 12_000 + animal.id.length) * 1.5;
-    const smoothing = Math.min(1, elapsedSeconds / 30);
-    const heartRate = Math.max(minimum, Math.min(maximum, animal.hr + (target - animal.hr) * smoothing));
+    const walking = state.phase === 'walking';
+    const [minimum, maximum] = getHeartRateRange(animal.species, walking);
+    if (state.heartRatePhase !== state.phase || at >= state.nextHeartRateTargetAt) {
+      const range = maximum - minimum;
+      const lower = minimum + range * (walking ? 0.4 : 0.35);
+      const upper = minimum + range * (walking ? 0.75 : 0.65);
+      state.heartRateTarget = randomBetween(random, lower, upper);
+      state.heartRatePhase = state.phase;
+      state.nextHeartRateTargetAt = at + randomBetween(random, 8_000, 16_000);
+    }
+    const responseSeconds = walking ? 7 : 20;
+    const smoothing = 1 - Math.exp(-elapsedSeconds / responseSeconds);
+    const variation = randomBetween(random, -0.5, 0.5);
+    const [restingMinimum] = getHeartRateRange(animal.species);
+    const [, walkingMaximum] = getHeartRateRange(animal.species, true);
+    const heartRate = Math.max(restingMinimum, Math.min(walkingMaximum,
+      animal.hr + (state.heartRateTarget - animal.hr) * smoothing + variation));
     await animalModel.update(animal.id, { hr: Number(heartRate.toFixed(1)) });
   }
 

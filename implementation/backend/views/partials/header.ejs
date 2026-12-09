@@ -9,7 +9,6 @@
       <div class="search-results" id="searchResults" role="listbox" aria-label="Search results"></div>
     </div>
     <div class="topbar-right">
-      <div class="system-status"><span class="status-dot" id="apiStatusDot"></span><span id="apiStatusText">Checking API...</span></div>
       <div class="notif-wrap">
         <% const openIncidents = initialState.incidents.filter((incident) => incident.status === 'Open'); %>
         <div class="notif-btn" id="notifBtn"><i class="fas fa-bell"></i><span class="notif-badge" id="notifBadge"><%= openIncidents.length %></span></div>

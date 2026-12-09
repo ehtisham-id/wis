@@ -6,33 +6,17 @@
   const CENTER = WIS_INITIAL_STATE.center || [33.6844, 73.0479];
   const zoneLayersByMap = new WeakMap();
   let ZONES = WIS_INITIAL_STATE.zones || [];
+  let zoneOverviewSignature = '';
   const INITIAL_ANIMALS = WIS_INITIAL_STATE.animals || [];
 
   let animals = JSON.parse(JSON.stringify(INITIAL_ANIMALS));
-
-  const SPRITES = {
-    'Punjab Urial':'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Deer/3D/deer_3d.png',
-    Markhor:'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Deer/3D/deer_3d.png',
-    'Snow Leopard':'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Tiger%20Face/3D/tiger_face_3d.png',
-    'Himalayan Brown Bear':'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Bear/3D/bear_3d.png',
-    'Sindh Ibex':'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Deer/3D/deer_3d.png',
-    Chinkara:'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Deer/3D/deer_3d.png',
-  };
-  const SPRITES_FALLBACK = {
-    'Punjab Urial':'https://openmoji.org/data/color/svg/1F410.svg',
-    Markhor:'https://openmoji.org/data/color/svg/1F410.svg',
-    'Snow Leopard':'https://openmoji.org/data/color/svg/1F406.svg',
-    'Himalayan Brown Bear':'https://openmoji.org/data/color/svg/1F43B.svg',
-    'Sindh Ibex':'https://openmoji.org/data/color/svg/1F410.svg',
-    Chinkara:'https://openmoji.org/data/color/svg/1F98C.svg',
-  };
-  const PHOTOS = {
-    'Punjab Urial':'https://images.unsplash.com/photo-1484406566174-9da000fda645?w=500&h=400&fit=crop&crop=entropy',
-    Markhor:'https://images.unsplash.com/photo-1484406566174-9da000fda645?w=500&h=400&fit=crop&crop=entropy',
-    'Snow Leopard':'https://images.unsplash.com/photo-1615963244664-5b845b2025ee?w=500&h=400&fit=crop&crop=entropy',
-    'Himalayan Brown Bear':'https://images.unsplash.com/photo-1589656966895-2f33e7653819?w=500&h=400&fit=crop&crop=entropy',
-    'Sindh Ibex':'https://images.unsplash.com/photo-1484406566174-9da000fda645?w=500&h=400&fit=crop&crop=entropy',
-    Chinkara:'https://images.unsplash.com/photo-1484406566174-9da000fda645?w=500&h=400&fit=crop&crop=entropy',
+  const ANIMAL_ICONS = {
+    'Punjab Urial': '🐏',
+    Markhor: '🐐',
+    'Snow Leopard': '🐆',
+    'Himalayan Brown Bear': '🐻',
+    'Sindh Ibex': '🐐',
+    Chinkara: '🦌',
   };
 
   const ROLES = {
@@ -94,7 +78,6 @@
 
   let currentRole = 'admin';
   let selectedAnimalId = 'MARK-001';
-  let simulationRunning = true;
   let map, mapFull, mapPatrol, mapFullscreen, historyMiniMap;
   let drawMode = false;
   let drawnPoints = [];
@@ -108,10 +91,7 @@
   let animalTrails = {};
 
   animals.forEach(a => {
-    animalTrails[a.id] = [];
-    for (let i = 0; i < 30; i++) {
-      animalTrails[a.id].push({ lat: a.lat + (Math.random() - 0.5) * 0.004, lng: a.lng + (Math.random() - 0.5) * 0.004, time: Date.now() - (30 - i) * 60000 });
-    }
+    animalTrails[a.id] = [{ lat: a.lat, lng: a.lng, time: Date.now(), activity: a.behavior }];
   });
 
   let incidents = WIS_INITIAL_STATE.incidents || [];
@@ -168,21 +148,21 @@
       marker.id = containerId + '-' + a.id;
       marker.dataset.animalId = a.id;
       const healthClass = a.health.toLowerCase();
-      const sprite = SPRITES[a.species] || SPRITES.Markhor;
+      const icon = ANIMAL_ICONS[a.species] || '🐾';
       const zone = ZONES.find(z => z.id === a.zoneId);
       marker.innerHTML = `
         <div class="animal-tooltip">
           <div class="tooltip-header"><span class="health-dot" style="background:${a.health === 'HEALTHY' ? '#4ade80' : a.health === 'WARNING' ? '#f97316' : '#ef4444'}"></span>${a.id} · ${a.name}</div>
           <div class="tooltip-row"><span class="label">Species</span><span class="value">${a.species} · ${a.breed}</span></div>
           <div class="tooltip-row"><span class="label">Zone</span><span class="value">${zone ? zone.name : '—'}</span></div>
-          <div class="tooltip-row"><span class="label">Health</span><span class="value" style="color:${a.health === 'HEALTHY' ? '#4ade80' : a.health === 'WARNING' ? '#f97316' : '#ef4444'}">${a.health}</span></div>
-          <div class="tooltip-row"><span class="label">Activity</span><span class="value">${a.behavior.replace('_',' ')}</span></div>
-          <div class="tooltip-row"><span class="label">Temp</span><span class="value">${a.temp.toFixed(1)}°C</span></div>
-          <div class="tooltip-row"><span class="label">Heart Rate</span><span class="value">${Math.round(a.hr)} bpm</span></div>
+          <div class="tooltip-row"><span class="label">Health</span><span class="value" data-field="health" style="color:${a.health === 'HEALTHY' ? '#4ade80' : a.health === 'WARNING' ? '#f97316' : '#ef4444'}">${a.health}</span></div>
+          <div class="tooltip-row"><span class="label">Activity</span><span class="value" data-field="activity">${a.behavior.replace('_',' ')}</span></div>
+          <div class="tooltip-row"><span class="label">Temp</span><span class="value" data-field="temp">${a.temp.toFixed(1)}°C</span></div>
+          <div class="tooltip-row"><span class="label">Heart Rate</span><span class="value" data-field="hr">${Math.round(a.hr)} bpm</span></div>
           <div class="tooltip-hint">Click to view full details</div>
         </div>
         <div class="animal-label ${healthClass}"><span class="dot"></span>${a.id}</div>
-        <div class="animal-sprite-wrap"><img class="animal-sprite" src="${sprite}" alt="${a.species}" onerror="this.src='${SPRITES_FALLBACK[a.species]}'"></div>
+        <div class="animal-sprite-wrap"><span class="animal-sprite" role="img" aria-label="${a.species}">${icon}</span></div>
       `;
       marker.addEventListener('click', (e) => { e.stopPropagation(); selectAnimal(a.id); });
       container.appendChild(marker);
@@ -221,7 +201,9 @@
     document.getElementById('panelHealthBadge').textContent = healthLabel;
     document.getElementById('panelHealthBadge').className = 'health-badge ' + a.health.toLowerCase();
     document.getElementById('panelAnimalSub').textContent = `${a.breed} · ${a.gender} · ${a.age} years`;
-    document.getElementById('panelAnimalImg').src = PHOTOS[a.species] || PHOTOS.Markhor;
+    const animalIcon = document.getElementById('panelAnimalImg');
+    animalIcon.textContent = ANIMAL_ICONS[a.species] || '🐾';
+    animalIcon.setAttribute('aria-label', a.species);
     document.getElementById('infoSpecies').textContent = a.species;
     document.getElementById('infoBreed').textContent = a.breed;
     document.getElementById('infoGender').textContent = a.gender;
@@ -239,11 +221,23 @@
     document.getElementById('locZone').textContent = zone ? zone.name : '—';
     document.getElementById('locCoords').textContent = `${a.lat.toFixed(4)}, ${a.lng.toFixed(4)}`;
     const trailEl = document.getElementById('locTrail');
-    const now = new Date();
-    trailEl.innerHTML = Array(5).fill(0).map((_, i) => {
-      const t = new Date(now - i * 60000);
-      return `<div style="padding:0.4rem 0; border-bottom:1px solid #141f26; color:#94a3b8; display:flex; justify-content:space-between;"><span>${t.toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit'})}</span><span>${(a.lat + (Math.random()-0.5)*0.0005).toFixed(4)}, ${(a.lng + (Math.random()-0.5)*0.0005).toFixed(4)}</span></div>`;
-    }).join('');
+    trailEl.replaceChildren();
+    const recentPositions = (animalTrails[id] || []).slice(-5).reverse();
+    if (!recentPositions.length) {
+      trailEl.textContent = 'Waiting for recorded positions.';
+    } else {
+      recentPositions.forEach((point) => {
+        const row = document.createElement('div');
+        row.style.cssText = 'padding:0.4rem 0; border-bottom:1px solid #141f26; color:#94a3b8; display:flex; justify-content:space-between; gap:0.5rem;';
+        const time = document.createElement('span');
+        const date = new Date(point.time);
+        time.textContent = Number.isNaN(date.getTime()) ? '—' : date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+        const coordinates = document.createElement('span');
+        coordinates.textContent = `${point.lat.toFixed(4)}, ${point.lng.toFixed(4)}`;
+        row.append(time, coordinates);
+        trailEl.appendChild(row);
+      });
+    }
     if (document.getElementById('ptab-history').style.display !== 'none') renderAnimalHistory(id);
   }
 
@@ -251,7 +245,13 @@
     const a = animals.find(an => an.id === animalId);
     if (!a) return;
     const trail = animalTrails[animalId] || [];
-    const distance = trail.reduce((sum, p, i) => i === 0 ? 0 : sum + Math.hypot(p.lat - trail[i-1].lat, p.lng - trail[i-1].lng) * 111000, 0);
+    const distance = trail.reduce((sum, point, index) => {
+      if (index === 0) return sum;
+      const previous = trail[index - 1];
+      const northKm = (point.lat - previous.lat) * 111.32;
+      const eastKm = (point.lng - previous.lng) * 111.32 * Math.cos(point.lat * Math.PI / 180);
+      return sum + Math.hypot(northKm, eastKm);
+    }, 0);
     document.getElementById('historyStats').innerHTML = `
       <div class="vital-card"><div class="vital-label">Distance</div><div class="vital-value" style="font-size:0.9rem;">${distance.toFixed(2)}<small>km</small></div></div>
       <div class="vital-card"><div class="vital-label">Points</div><div class="vital-value" style="font-size:0.9rem;">${trail.length}</div></div>
@@ -270,11 +270,22 @@
         historyMiniMap.setView([a.lat, a.lng], 15);
       }
     }, 100);
-    const behaviors = ['GRAZING', 'WALKING', 'RESTING', 'DRINKING'];
-    document.getElementById('historyTimeline').innerHTML = Array(8).fill(0).map((_, i) => {
-      const t = new Date(Date.now() - i * 7200000);
-      return `<div class="history-item"><span class="time">${t.toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit'})}</span><span class="action">${behaviors[Math.floor(Math.random()*behaviors.length)]}</span></div>`;
-    }).join('');
+    const timeline = document.getElementById('historyTimeline');
+    timeline.replaceChildren();
+    trail.slice(-8).reverse().forEach((point) => {
+      const item = document.createElement('div');
+      item.className = 'history-item';
+      const time = document.createElement('span');
+      time.className = 'time';
+      const date = new Date(point.time);
+      time.textContent = Number.isNaN(date.getTime()) ? '—' : date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+      const activity = document.createElement('span');
+      activity.className = 'action';
+      activity.textContent = (point.activity || a.behavior).replaceAll('_', ' ');
+      item.append(time, activity);
+      timeline.appendChild(item);
+    });
+    if (!trail.length) timeline.textContent = 'No movement history recorded yet.';
   }
 
   // ---------- SIDEBAR ----------
@@ -557,7 +568,7 @@
     const allSpecies = ['Punjab Urial', 'Markhor', 'Snow Leopard', 'Himalayan Brown Bear', 'Sindh Ibex', 'Chinkara'];
     document.getElementById('speciesList').innerHTML = allSpecies.map(sp => `
       <div class="species-item" data-species="${sp}">
-        <img class="sprite-mini" src="${SPRITES[sp]}" alt="${sp}" onerror="this.src='${SPRITES_FALLBACK[sp]}'">
+        <span class="sprite-mini" role="img" aria-label="${sp}">${ANIMAL_ICONS[sp]}</span>
         <span>${sp}</span><span class="count">${counts[sp] || 0}</span>
       </div>
     `).join('');
@@ -578,123 +589,96 @@
 
   // ---------- ACTIVITY & ZONE ----------
   function renderRecentActivity() {
-    const events = [
-      { icon: 'fa-paw', color: 'green', text: '<strong>MARK-001</strong> browsing on a mountain slope', time: '10:24 AM', sub: 'Chitral Gol National Park' },
-      { icon: 'fa-shoe-prints', color: 'blue', text: '<strong>CHIN-001</strong> moved through scrubland', time: '09:48 AM', sub: 'Lal Suhanra National Park' },
-      { icon: 'fa-moon', color: 'orange', text: '<strong>HIMA-001</strong> resting', time: '09:22 AM', sub: 'Deosai National Park' },
-      { icon: 'fa-route', color: 'red', text: '<strong>SNOW-001</strong> moved along a ridgeline', time: '08:56 AM', sub: 'Khunjerab National Park' },
-      { icon: 'fa-water', color: 'purple', text: '<strong>SIND-001</strong> near a seasonal water source', time: '08:40 AM', sub: 'Kirthar National Park' },
-    ];
     const container = document.getElementById('recentActivity');
-    container.innerHTML = events.map(ev => `
-      <div class="activity-item" data-act="${ev.text.replace(/<[^>]*>/g,'')}">
-        <div class="activity-icon ${ev.color}"><i class="fas ${ev.icon}"></i></div>
-        <div class="activity-text">${ev.text}<div class="activity-meta">${ev.time} · ${ev.sub}</div></div>
-      </div>
-    `).join('');
-    container.querySelectorAll('.activity-item').forEach(item => {
-      item.addEventListener('click', () => showToast('Activity: ' + item.dataset.act, 'info'));
+    container.replaceChildren();
+    const recentAnimals = [...animals]
+      .sort((left, right) => new Date(right.updatedAt || 0) - new Date(left.updatedAt || 0))
+      .slice(0, 5);
+    if (!recentAnimals.length) {
+      container.textContent = 'No animal activity to display.';
+      return;
+    }
+
+    recentAnimals.forEach((animal) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'activity-item';
+      const icon = document.createElement('div');
+      icon.className = `activity-icon ${animal.health === 'HEALTHY' ? 'green' : 'orange'}`;
+      const iconGlyph = document.createElement('i');
+      iconGlyph.className = `fas ${animal.behavior === 'RESTING' ? 'fa-moon' : animal.behavior === 'WALKING' ? 'fa-route' : 'fa-paw'}`;
+      icon.appendChild(iconGlyph);
+      const copy = document.createElement('span');
+      copy.className = 'activity-text';
+      const title = document.createElement('strong');
+      title.textContent = `${animal.id} · ${animal.behavior.replaceAll('_', ' ')}`;
+      const zone = ZONES.find((entry) => entry.id === animal.zoneId);
+      const updatedAt = new Date(animal.updatedAt || Date.now());
+      const ageSeconds = Math.max(0, Math.floor((Date.now() - updatedAt.getTime()) / 1000));
+      const ageLabel = ageSeconds < 60 ? `${ageSeconds}s ago` : `${Math.floor(ageSeconds / 60)}m ago`;
+      const meta = document.createElement('span');
+      meta.className = 'activity-meta';
+      meta.textContent = `${zone?.name || 'Unknown habitat'} · ${Math.round((animal.speed || 0) * 3.6)} km/h · ${ageLabel}`;
+      copy.append(title, meta);
+      item.append(icon, copy);
+      item.addEventListener('click', () => selectAnimal(animal.id));
+      container.appendChild(item);
     });
   }
 
   function renderZoneGrid() {
-    const counts = {};
-    animals.forEach(a => counts[a.zoneId] = (counts[a.zoneId] || 0) + 1);
     const container = document.getElementById('zoneGrid');
-    container.innerHTML = ZONES.map(z => {
-      const emojis = animals.filter(a => a.zoneId === z.id).map(a => ({
-        'Punjab Urial': '🐐', Markhor: '🐐', 'Snow Leopard': '🐆',
-        'Himalayan Brown Bear': '🐻', 'Sindh Ibex': '🐐', Chinkara: '🦌',
-      })[a.species] || '🐾').slice(0, 4).join('');
-      return `
-        <div class="zone-item" style="background: ${z.color}40; border-color: ${z.color}80;" data-zone="${z.id}">
-          <div class="zone-item-name">${z.name}</div>
-          <div class="zone-item-count">${counts[z.id] || 0} animals</div>
-          <div class="zone-mini-icon">${emojis}</div>
-        </div>
-      `;
-    }).join('');
-    container.querySelectorAll('[data-zone]').forEach(el => {
-      el.addEventListener('click', () => {
-        const zone = ZONES.find(z => z.id === el.dataset.zone);
-        if (zone && map) { map.setView(zone.center, 15); showToast(`Focused on ${zone.name}`, 'info'); }
-      });
-    });
-  }
+    const summary = document.getElementById('zoneOverviewSummary');
+    const signature = JSON.stringify([
+      ZONES.map((zone) => [zone.id, zone.name, zone.color]),
+      animals.map((animal) => [animal.id, animal.species, animal.zoneId]),
+    ]);
+    if (signature === zoneOverviewSignature) return;
+    zoneOverviewSignature = signature;
+    summary.textContent = `${ZONES.length} habitats · ${animals.length} tracked animals`;
+    container.replaceChildren();
 
-  // ---------- SIMULATION ----------
-  function updateAnimals(dt) {
-    if (!simulationRunning) return;
-    const sec = dt / 1000;
-    animals.forEach(a => {
-      const zone = ZONES.find(z => z.id === a.zoneId);
-      if (!zone) return;
-      if (Math.random() < 0.004) {
-        const behaviors = {
-          'Punjab Urial': ['GRAZING', 'WALKING', 'RESTING'],
-          Markhor: ['BROWSING', 'WALKING', 'RESTING'],
-          'Snow Leopard': ['WALKING', 'RESTING', 'STALKING'],
-          'Himalayan Brown Bear': ['FORAGING', 'WALKING', 'RESTING'],
-          'Sindh Ibex': ['GRAZING', 'WALKING', 'RESTING'],
-          Chinkara: ['GRAZING', 'WALKING', 'RESTING'],
-        };
-        const opts = behaviors[a.species] || ['WALKING'];
-        a.behavior = opts[Math.floor(Math.random() * opts.length)];
-        if (a.behavior !== 'RESTING' && a.behavior !== 'IDLE') {
-          const b = zone.bounds;
-          a.targetLat = b[0][0] + Math.random() * (b[1][0] - b[0][0]);
-          a.targetLng = b[0][1] + Math.random() * (b[1][1] - b[0][1]);
+    if (!ZONES.length) {
+      const empty = document.createElement('div');
+      empty.className = 'zone-empty';
+      empty.textContent = 'No habitat zones are available.';
+      container.appendChild(empty);
+      return;
+    }
+
+    ZONES.forEach((zone) => {
+      const zoneAnimals = animals.filter((animal) => animal.zoneId === zone.id);
+      const species = [...new Set(zoneAnimals.map((animal) => animal.species))];
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'zone-item';
+      card.dataset.zone = zone.id;
+      card.style.backgroundColor = `${zone.color}40`;
+      card.style.borderColor = `${zone.color}80`;
+      const header = document.createElement('span');
+      header.className = 'zone-item-header';
+      const name = document.createElement('span');
+      name.className = 'zone-item-name';
+      name.textContent = zone.name;
+      const icons = document.createElement('span');
+      icons.className = 'zone-mini-icon';
+      icons.setAttribute('aria-hidden', 'true');
+      icons.textContent = species.map((value) => ANIMAL_ICONS[value] || '🐾').join('');
+      header.append(name, icons);
+      const count = document.createElement('span');
+      count.className = 'zone-item-count';
+      count.textContent = `${zoneAnimals.length} monitored animal${zoneAnimals.length === 1 ? '' : 's'}`;
+      const speciesLabel = document.createElement('span');
+      speciesLabel.className = 'zone-item-species';
+      speciesLabel.textContent = species.length ? species.join(', ') : 'No animals assigned';
+      card.append(header, count, speciesLabel);
+      card.addEventListener('click', () => {
+        if (map) {
+          map.setView(zone.center, 15);
+          showToast(`Focused on ${zone.name}`, 'info');
         }
-      }
-      if (a.behavior !== 'RESTING' && a.behavior !== 'IDLE') {
-        const dLat = a.targetLat - a.lat;
-        const dLng = a.targetLng - a.lng;
-        const dist = Math.hypot(dLat, dLng);
-        if (dist > 0.0001) {
-          const move = a.speed * 0.000012 * sec * 10;
-          a.lat += (dLat / dist) * move;
-          a.lng += (dLng / dist) * move;
-          const b = zone.bounds;
-          a.lat = Math.max(b[0][0] + 0.0003, Math.min(b[1][0] - 0.0003, a.lat));
-          a.lng = Math.max(b[0][1] + 0.0003, Math.min(b[1][1] - 0.0003, a.lng));
-        } else {
-          const b = zone.bounds;
-          a.targetLat = b[0][0] + Math.random() * (b[1][0] - b[0][0]);
-          a.targetLng = b[0][1] + Math.random() * (b[1][1] - b[0][1]);
-        }
-      }
-      if (!animalTrails[a.id]) animalTrails[a.id] = [];
-      if (animalTrails[a.id].length === 0 || Date.now() - animalTrails[a.id][animalTrails[a.id].length-1].time > 5000) {
-        animalTrails[a.id].push({ lat: a.lat, lng: a.lng, time: Date.now() });
-        if (animalTrails[a.id].length > 200) animalTrails[a.id].shift();
-      }
-      a.temp += (Math.random() - 0.5) * 0.02;
-      a.temp = Math.min(40.5, Math.max(37.2, a.temp));
-      a.hr += (Math.random() - 0.5) * 0.8;
-      a.hr = Math.min(120, Math.max(45, a.hr));
-      a.speed = Math.max(0.2, a.speed + (Math.random() - 0.5) * 0.05);
-      if (a.temp > 39.9) a.health = 'CRITICAL';
-      else if (a.temp > 39.5) a.health = 'WARNING';
-      else a.health = 'HEALTHY';
-      ['animalMarkers', 'animalMarkersFull', 'animalMarkersFullscreen'].forEach(cid => {
-        const el = document.getElementById(cid + '-' + a.id);
-        if (!el) return;
-        const tooltip = el.querySelector('.animal-tooltip');
-        if (!tooltip) return;
-        const rows = tooltip.querySelectorAll('.tooltip-row');
-        if (rows[3]) rows[3].querySelector('.value').textContent = `${a.temp.toFixed(1)}°C`;
-        if (rows[4]) rows[4].querySelector('.value').textContent = `${Math.round(a.hr)} bpm`;
-        if (rows[2]) rows[2].querySelector('.value').textContent = a.behavior.replace('_',' ');
-        const healthSpan = tooltip.querySelector('.tooltip-row:nth-child(4) .value');
-        if (healthSpan) {
-          healthSpan.textContent = a.health;
-          healthSpan.style.color = a.health === 'HEALTHY' ? '#4ade80' : a.health === 'WARNING' ? '#f97316' : '#ef4444';
-        }
-        const healthDot = tooltip.querySelector('.health-dot');
-        if (healthDot) healthDot.style.background = a.health === 'HEALTHY' ? '#4ade80' : a.health === 'WARNING' ? '#f97316' : '#ef4444';
-        const label = el.querySelector('.animal-label');
-        if (label) label.className = 'animal-label ' + a.health.toLowerCase();
       });
+      container.appendChild(card);
     });
   }
 
@@ -1240,12 +1224,6 @@
   });
 
   // ---------- SETTINGS ----------
-  document.getElementById('toggleSim').addEventListener('click', function() {
-    simulationRunning = !simulationRunning;
-    this.textContent = simulationRunning ? 'ON' : 'OFF';
-    this.classList.toggle('on', simulationRunning);
-    showToast(`Simulation ${simulationRunning ? 'resumed' : 'paused'}`, simulationRunning ? 'success' : 'warning');
-  });
   document.querySelectorAll('.settings-toggle').forEach(btn => {
     btn.addEventListener('click', function() {
       this.classList.toggle('on');
@@ -1258,8 +1236,7 @@
     animals = JSON.parse(JSON.stringify(INITIAL_ANIMALS));
     animalTrails = {};
     animals.forEach(a => {
-      animalTrails[a.id] = [];
-      for (let i = 0; i < 30; i++) animalTrails[a.id].push({ lat: a.lat + (Math.random()-0.5)*0.004, lng: a.lng + (Math.random()-0.5)*0.004, time: Date.now() - (30-i)*60000 });
+      animalTrails[a.id] = [{ lat: a.lat, lng: a.lng, time: Date.now(), activity: a.behavior }];
     });
     if (map) renderAnimalMarkers('animalMarkers', map);
     if (mapFull) renderAnimalMarkers('animalMarkersFull', mapFull);

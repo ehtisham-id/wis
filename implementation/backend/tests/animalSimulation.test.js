@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { createAnimalSimulator } = require('../services/animalSimulationService');
+const { getHeartRateRange } = require('../services/animalPhysiologyService');
 
 test('animals feed, then walk to random nearby waypoints, then rest', async () => {
   let currentTime = 0;
@@ -42,6 +43,9 @@ test('animals feed, then walk to random nearby waypoints, then rest', async () =
     assert.equal(animal.behavior, 'BROWSING');
     assert.equal(animal.speed, 0);
     const restingHeartRate = animal.hr;
+    const [restingMinimum, restingMaximum] = getHeartRateRange(animal.species);
+    assert.ok(restingHeartRate < 72);
+    assert.ok(restingHeartRate >= restingMinimum && restingHeartRate <= restingMaximum);
 
     currentTime = 25_000;
     await simulator.tick(currentTime);
@@ -50,9 +54,16 @@ test('animals feed, then walk to random nearby waypoints, then rest', async () =
     assert.ok(animal.speed <= 2.5);
     assert.notEqual(animal.lat, 35.90);
     assert.ok(animal.hr > restingHeartRate);
-    assert.ok(animal.hr >= 48 && animal.hr <= 120);
+    const [, walkingMaximum] = getHeartRateRange(animal.species, true);
+    assert.ok(animal.hr <= walkingMaximum);
 
-    for (currentTime = 26_000; currentTime <= 40_000; currentTime += 1_000) {
+    for (currentTime = 26_000; currentTime <= 30_000; currentTime += 1_000) {
+      await simulator.tick(currentTime);
+    }
+    const [walkingMinimum] = getHeartRateRange(animal.species, true);
+    assert.ok(animal.hr >= walkingMinimum);
+
+    for (currentTime = 31_000; currentTime <= 40_000; currentTime += 1_000) {
       await simulator.tick(currentTime);
     }
     assert.equal(animal.behavior, 'RESTING');
