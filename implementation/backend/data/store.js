@@ -1,51 +1,51 @@
 const zones = [
-  { id: 'zone1', name: 'North Field', color: '#4a7a4a', center: { lat: 33.706, lng: 73.04 }, bounds: [[33.7, 73.03], [33.712, 73.05]] },
-  { id: 'zone2', name: 'Forest', color: '#3a6a3a', center: { lat: 33.7, lng: 73.07 }, bounds: [[33.694, 73.06], [33.706, 73.08]] },
-  { id: 'zone3', name: 'Lake Area', color: '#3a6a8a', center: { lat: 33.68, lng: 73.03 }, bounds: [[33.674, 73.02], [33.686, 73.04]] },
-  { id: 'zone4', name: 'Grassland', color: '#5a8a3a', center: { lat: 33.675, lng: 73.065 }, bounds: [[33.669, 73.055], [33.681, 73.075]] },
-  { id: 'zone5', name: 'Tiger Habitat', color: '#8a5a3a', center: { lat: 33.71, lng: 73.09 }, bounds: [[33.704, 73.08], [33.716, 73.1]] },
-  { id: 'zone6', name: 'Elephant Habitat', color: '#7a7a4a', center: { lat: 33.665, lng: 73.08 }, bounds: [[33.659, 73.07], [33.671, 73.09]] },
+  { id: 'zone1', name: 'Margalla Hills National Park', color: '#4a7a4a', center: { lat: 33.74, lng: 73.07 }, bounds: [[33.73, 73.06], [33.75, 73.08]] },
+  { id: 'zone2', name: 'Chitral Gol National Park', color: '#3a6a3a', center: { lat: 35.90, lng: 71.79 }, bounds: [[35.89, 71.78], [35.91, 71.80]] },
+  { id: 'zone3', name: 'Khunjerab National Park', color: '#3a6a8a', center: { lat: 36.85, lng: 75.42 }, bounds: [[36.84, 75.41], [36.86, 75.43]] },
+  { id: 'zone4', name: 'Deosai National Park', color: '#5a8a3a', center: { lat: 35.02, lng: 75.42 }, bounds: [[35.01, 75.41], [35.03, 75.43]] },
+  { id: 'zone5', name: 'Kirthar National Park', color: '#8a5a3a', center: { lat: 25.50, lng: 67.10 }, bounds: [[25.49, 67.09], [25.51, 67.11]] },
+  { id: 'zone6', name: 'Lal Suhanra National Park', color: '#7a7a4a', center: { lat: 29.30, lng: 71.90 }, bounds: [[29.29, 71.89], [29.31, 71.91]] },
 ];
 
 const now = new Date();
 const timestamp = (minutesAgo) => new Date(now.getTime() - minutesAgo * 60_000).toISOString();
 
 const animals = [
-  { id: 'COW-001', species: 'Cow', name: 'Bella', breed: 'Holstein Friesian', gender: 'Female', age: 5, weight: 480, zoneId: 'zone2', lat: 33.7, lng: 73.07, behavior: 'GRAZING', health: 'HEALTHY', temp: 38.6, hr: 72, speed: 1.4, targetLat: 33.701, targetLng: 73.071 },
-  { id: 'COW-002', species: 'Cow', name: 'Daisy', breed: 'Jersey', gender: 'Female', age: 4, weight: 450, zoneId: 'zone1', lat: 33.705, lng: 73.04, behavior: 'RESTING', health: 'HEALTHY', temp: 38.2, hr: 68, speed: 0.6, targetLat: 33.7055, targetLng: 73.0405 },
-  { id: 'DEER-001', species: 'Deer', name: 'Fawn', breed: 'White-tailed', gender: 'Female', age: 3, weight: 68, zoneId: 'zone1', lat: 33.707, lng: 73.045, behavior: 'WALKING', health: 'HEALTHY', temp: 38.7, hr: 84, speed: 2.1, targetLat: 33.708, targetLng: 73.046 },
-  { id: 'BEAR-001', species: 'Bear', name: 'Grizzly', breed: 'Brown Bear', gender: 'Male', age: 7, weight: 320, zoneId: 'zone3', lat: 33.68, lng: 73.03, behavior: 'RESTING', health: 'HEALTHY', temp: 37.9, hr: 58, speed: 0.6, targetLat: 33.6805, targetLng: 73.0305 },
-  { id: 'WOLF-001', species: 'Wolf', name: 'Luna', breed: 'Gray Wolf', gender: 'Female', age: 4, weight: 42, zoneId: 'zone4', lat: 33.675, lng: 73.065, behavior: 'WALKING', health: 'HEALTHY', temp: 38.5, hr: 92, speed: 3.2, targetLat: 33.676, targetLng: 73.066 },
-  { id: 'TIGER-001', species: 'Tiger', name: 'Shere', breed: 'Bengal', gender: 'Male', age: 6, weight: 220, zoneId: 'zone5', lat: 33.71, lng: 73.09, behavior: 'WALKING', health: 'HEALTHY', temp: 38.9, hr: 78, speed: 2.8, targetLat: 33.711, targetLng: 73.091 },
+  { id: 'PUNJ-001', species: 'Punjab Urial', name: 'Margalla', breed: 'Punjab urial', gender: 'Female', age: 5, weight: 38, zoneId: 'zone1', lat: 33.74, lng: 73.07, behavior: 'GRAZING', health: 'HEALTHY', temp: 38.6, hr: 72, speed: 0.8, targetLat: 33.741, targetLng: 73.071 },
+  { id: 'MARK-001', species: 'Markhor', name: 'Chitral', breed: 'Kashmir markhor', gender: 'Male', age: 6, weight: 85, zoneId: 'zone2', lat: 35.90, lng: 71.79, behavior: 'GRAZING', health: 'HEALTHY', temp: 38.2, hr: 68, speed: 0.9, targetLat: 35.901, targetLng: 71.791 },
+  { id: 'SNOW-001', species: 'Snow Leopard', name: 'Shandur', breed: 'Himalayan snow leopard', gender: 'Female', age: 4, weight: 38, zoneId: 'zone3', lat: 36.85, lng: 75.42, behavior: 'RESTING', health: 'HEALTHY', temp: 38.7, hr: 84, speed: 1.2, targetLat: 36.851, targetLng: 75.421 },
+  { id: 'HIMA-001', species: 'Himalayan Brown Bear', name: 'Deosai', breed: 'Himalayan brown bear', gender: 'Male', age: 8, weight: 180, zoneId: 'zone4', lat: 35.02, lng: 75.42, behavior: 'RESTING', health: 'HEALTHY', temp: 37.9, hr: 58, speed: 0.6, targetLat: 35.0205, targetLng: 75.4205 },
+  { id: 'SIND-001', species: 'Sindh Ibex', name: 'Kirthi', breed: 'Sindh ibex', gender: 'Female', age: 4, weight: 35, zoneId: 'zone5', lat: 25.50, lng: 67.10, behavior: 'GRAZING', health: 'HEALTHY', temp: 38.5, hr: 92, speed: 1.1, targetLat: 25.501, targetLng: 67.101 },
+  { id: 'CHIN-001', species: 'Chinkara', name: 'Thari', breed: 'Indian gazelle', gender: 'Male', age: 3, weight: 24, zoneId: 'zone6', lat: 29.30, lng: 71.90, behavior: 'WALKING', health: 'HEALTHY', temp: 38.9, hr: 78, speed: 2.0, targetLat: 29.301, targetLng: 71.901 },
 ].map((animal) => ({ ...animal, createdAt: timestamp(60 * 24), updatedAt: timestamp(0) }));
 
 const incidents = [
-  { id: 'INC-012', type: 'Abnormal Behavior', animal: 'TIGER-001', zone: 'Tiger Habitat', time: '2h ago', status: 'Open', description: 'Tiger pacing in circles near eastern boundary' },
-  { id: 'INC-011', type: 'Sensor Failure', animal: 'WOLF-001', zone: 'Grassland', time: '5h ago', status: 'Open', description: 'GPS collar not transmitting' },
-  { id: 'INC-010', type: 'Injured Animal', animal: 'DEER-001', zone: 'Forest', time: '1d ago', status: 'Resolved', description: 'Minor leg injury, treated by vet' },
-  { id: 'INC-009', type: 'Human-Wildlife Conflict', animal: 'BEAR-001', zone: 'Lake Area', time: '2d ago', status: 'Resolved', description: 'Bear approached nearby village' },
-  { id: 'INC-008', type: 'Environmental Hazard', animal: null, zone: 'North Field', time: '3d ago', status: 'Resolved', description: 'Fallen tree blocking path' },
+  { id: 'INC-012', type: 'Abnormal Behavior', animal: 'SNOW-001', zone: 'Khunjerab National Park', time: '2h ago', status: 'Open', description: 'Snow leopard made repeated passes near a monitored ridgeline' },
+  { id: 'INC-011', type: 'Sensor Failure', animal: 'MARK-001', zone: 'Chitral Gol National Park', time: '5h ago', status: 'Open', description: 'GPS collar has not transmitted since the last field check' },
+  { id: 'INC-010', type: 'Injured Animal', animal: 'PUNJ-001', zone: 'Margalla Hills National Park', time: '1d ago', status: 'Resolved', description: 'Minor hoof injury assessed by the field veterinarian' },
+  { id: 'INC-009', type: 'Human-Wildlife Conflict', animal: 'SIND-001', zone: 'Kirthar National Park', time: '2d ago', status: 'Resolved', description: 'Ibex tracks found near a livestock grazing boundary' },
+  { id: 'INC-008', type: 'Environmental Hazard', animal: null, zone: 'Deosai National Park', time: '3d ago', status: 'Resolved', description: 'Seasonal stream crossing blocked by debris' },
 ];
 
 const tasks = [
-  { id: 1, title: 'Check water station at Zone 3', zone: 'Zone 3', priority: 'low', meta: 'Completed at 08:30 AM', done: true },
-  { id: 2, title: 'Vaccination checkup — COW-001', zone: 'Zone 2', priority: 'low', meta: 'Completed at 09:15 AM', done: true },
-  { id: 3, title: 'Investigate TIGER-001 abnormal behavior', zone: 'Zone 5', priority: 'high', meta: 'Zone 5 · Due 12:00 PM', done: false },
-  { id: 4, title: 'Replace faulty sensor on WOLF-001', zone: 'Zone 4', priority: 'high', meta: 'Zone 4 · Due 2:00 PM', done: false },
-  { id: 5, title: 'Feed supplement for elephants', zone: 'Zone 6', priority: 'medium', meta: 'Zone 6 · Due 3:30 PM', done: false },
-  { id: 6, title: 'Boundary fence inspection — North side', zone: 'Zone 1', priority: 'medium', meta: 'Zones 1-2 · Due 4:00 PM', done: false },
-  { id: 7, title: 'Wildlife count log — evening shift', zone: 'All', priority: 'low', meta: 'All zones · Due 6:00 PM', done: false },
+  { id: 1, title: 'Check alpine camera trap', zone: 'Khunjerab National Park', priority: 'low', meta: 'Completed at 08:30 AM', done: true },
+  { id: 2, title: 'Review urial health observation — PUNJ-001', zone: 'Margalla Hills National Park', priority: 'low', meta: 'Completed at 09:15 AM', done: true },
+  { id: 3, title: 'Investigate snow leopard movement — SNOW-001', zone: 'Khunjerab National Park', priority: 'high', meta: 'Due 12:00 PM', done: false },
+  { id: 4, title: 'Inspect GPS collar — MARK-001', zone: 'Chitral Gol National Park', priority: 'high', meta: 'Due 2:00 PM', done: false },
+  { id: 5, title: 'Survey ibex near grazing boundary', zone: 'Kirthar National Park', priority: 'medium', meta: 'Due 3:30 PM', done: false },
+  { id: 6, title: 'Check seasonal stream crossing', zone: 'Deosai National Park', priority: 'medium', meta: 'Due 4:00 PM', done: false },
+  { id: 7, title: 'Wildlife camera-trap review — evening shift', zone: 'All protected areas', priority: 'low', meta: 'Due 6:00 PM', done: false },
 ];
 
 const devices = [
-  { id: 'GPS-C001', animal: 'COW-001', type: 'GPS Collar', battery: 85, signal: 'Good', status: 'Online', lastSeen: '10:42 AM' },
-  { id: 'GPS-C002', animal: 'COW-002', type: 'GPS Collar', battery: 62, signal: 'Good', status: 'Online', lastSeen: '10:41 AM' },
-  { id: 'GPS-D001', animal: 'DEER-001', type: 'GPS Collar', battery: 78, signal: 'Good', status: 'Online', lastSeen: '10:42 AM' },
-  { id: 'GPS-W001', animal: 'WOLF-001', type: 'GPS Collar', battery: 41, signal: 'Weak', status: 'Warning', lastSeen: '09:38 AM' },
+  { id: 'GPS-P001', animal: 'PUNJ-001', type: 'GPS Collar', battery: 85, signal: 'Good', status: 'Online', lastSeen: '10:42 AM' },
+  { id: 'GPS-M001', animal: 'MARK-001', type: 'GPS Collar', battery: 41, signal: 'Weak', status: 'Warning', lastSeen: '09:38 AM' },
+  { id: 'GPS-S001', animal: 'SNOW-001', type: 'GPS Collar', battery: 15, signal: 'Good', status: 'Low Battery', lastSeen: '10:15 AM' },
+  { id: 'GPS-H001', animal: 'HIMA-001', type: 'GPS Collar', battery: 62, signal: 'Good', status: 'Online', lastSeen: '10:41 AM' },
+  { id: 'GPS-I001', animal: 'SIND-001', type: 'GPS Collar', battery: 78, signal: 'Good', status: 'Online', lastSeen: '10:42 AM' },
+  { id: 'GPS-C001', animal: 'CHIN-001', type: 'GPS Collar', battery: 79, signal: 'Good', status: 'Online', lastSeen: '10:41 AM' },
   { id: 'CAM-Z001', animal: null, type: 'Camera Trap', battery: 92, signal: 'Good', status: 'Online', lastSeen: '10:42 AM' },
-  { id: 'HT-C001', animal: 'COW-001', type: 'Health Sensor', battery: 79, signal: 'Good', status: 'Online', lastSeen: '10:41 AM' },
   { id: 'ENV-A001', animal: null, type: 'Environmental', battery: 100, signal: 'Good', status: 'Online', lastSeen: '10:42 AM' },
-  { id: 'GPS-T001', animal: 'TIGER-001', type: 'GPS Collar', battery: 15, signal: 'Good', status: 'Low Battery', lastSeen: '10:15 AM' },
 ];
 
 const users = [

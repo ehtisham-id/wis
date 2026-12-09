@@ -41,28 +41,48 @@ test('lists and filters seeded animals with cursor pagination', async () => {
   assert.equal(next.items.length, 2);
   assert.notEqual(next.items[0].id, page.items[0].id);
 
-  const filtered = await fetch(`${baseUrl}/animals?species=deer&search=fawn`);
+  const filtered = await fetch(`${baseUrl}/animals?species=chinkara&search=thari`);
   const filteredBody = await filtered.json();
   assert.equal(filteredBody.total, 1);
-  assert.equal(filteredBody.items[0].id, 'DEER-001');
+  assert.equal(filteredBody.items[0].id, 'CHIN-001');
+  assert.equal(filteredBody.items[0].species, 'Chinkara');
+  const zones = await fetch(`${baseUrl}/zones`);
+  const zoneItems = (await zones.json()).items;
+  assert.equal(zoneItems.find((zone) => zone.id === 'zone6').name, 'Lal Suhanra National Park');
+  assert.deepEqual(
+    zoneItems.find((zone) => zone.id === filteredBody.items[0].zoneId).center,
+    { lat: 29.3, lng: 71.9 },
+  );
+  const allAnimalsResponse = await fetch(`${baseUrl}/animals?limit=100`);
+  const allAnimals = (await allAnimalsResponse.json()).items;
+  assert.deepEqual(allAnimals.map((animal) => animal.species), [
+    'Punjab Urial', 'Markhor', 'Snow Leopard', 'Himalayan Brown Bear', 'Sindh Ibex', 'Chinkara',
+  ]);
+  for (const animal of allAnimals) {
+    const habitat = zoneItems.find((zone) => zone.id === animal.zoneId);
+    assert.ok(habitat, `${animal.id} should reference a known protected area`);
+    assert.deepEqual({ lat: animal.lat, lng: animal.lng }, habitat.center);
+    assert.ok(animal.lat >= habitat.bounds[0][0] && animal.lat <= habitat.bounds[1][0]);
+    assert.ok(animal.lng >= habitat.bounds[0][1] && animal.lng <= habitat.bounds[1][1]);
+  }
 });
 
 test('returns history, observations, alerts, zones, and analytics in API shapes', async () => {
   const [detail, history, observations, alerts, zones, analytics] = await Promise.all([
-    fetch(`${baseUrl}/animals/COW-001`),
-    fetch(`${baseUrl}/animals/COW-001/history?limit=5`),
-    fetch(`${baseUrl}/observations?animalId=COW-001`),
+    fetch(`${baseUrl}/animals/MARK-001`),
+    fetch(`${baseUrl}/animals/MARK-001/history?limit=5`),
+    fetch(`${baseUrl}/observations?animalId=MARK-001`),
     fetch(`${baseUrl}/alerts?status=Open`),
     fetch(`${baseUrl}/zones`),
     fetch(`${baseUrl}/analytics`),
   ]);
   assert.equal(detail.status, 200);
-  assert.equal((await detail.json()).id, 'COW-001');
+  assert.equal((await detail.json()).id, 'MARK-001');
   const historyBody = await history.json();
   assert.equal(historyBody.points.length, 5);
   assert.equal(typeof historyBody.summary.distanceKm, 'number');
   assert.equal((await observations.json()).items.length, 24);
-  const heartRateOnly = await fetch(`${baseUrl}/observations?animalId=COW-001&metric=hr`);
+  const heartRateOnly = await fetch(`${baseUrl}/observations?animalId=MARK-001&metric=hr`);
   const heartRatePoint = (await heartRateOnly.json()).items[0];
   assert.equal(heartRatePoint.temperature, null);
   assert.equal(typeof heartRatePoint.heartRate, 'number');
@@ -71,7 +91,7 @@ test('returns history, observations, alerts, zones, and analytics in API shapes'
   const analyticsBody = await analytics.json();
   assert.equal(analyticsBody.totalAnimals, 6);
   assert.equal(analyticsBody.healthy, 6);
-  assert.equal(typeof analyticsBody.speciesCounts.Cow, 'number');
+  assert.equal(typeof analyticsBody.speciesCounts.Markhor, 'number');
 });
 
 test('creates prototype entities, updates tasks, and validates request bodies', async () => {
@@ -79,13 +99,13 @@ test('creates prototype entities, updates tasks, and validates request bodies', 
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      species: 'Deer', name: 'New Fawn', breed: 'White-tailed', gender: 'Unknown',
+      species: 'Markhor', name: 'New Markhor', breed: 'Kashmir markhor', gender: 'Unknown',
       age: 1, weight: 30, zoneId: 'zone1',
     }),
   });
   assert.equal(animalResponse.status, 201);
   const animal = await animalResponse.json();
-  assert.equal(animal.id, 'DEER-002');
+  assert.equal(animal.id, 'MARK-002');
   assert.equal(typeof animal.createdAt, 'string');
 
   const incidentResponse = await fetch(`${baseUrl}/incidents`, {
@@ -94,7 +114,7 @@ test('creates prototype entities, updates tasks, and validates request bodies', 
     body: JSON.stringify({ type: 'Observation', animal: null, zoneId: 'zone1', description: 'Test incident' }),
   });
   assert.equal(incidentResponse.status, 201);
-  assert.equal((await incidentResponse.json()).zone, 'North Field');
+  assert.equal((await incidentResponse.json()).zone, 'Margalla Hills National Park');
 
   const taskResponse = await fetch(`${baseUrl}/tasks`, {
     method: 'POST',

@@ -1,21 +1,21 @@
 const { getHeartRateRange } = require('./animalPhysiologyService');
 
 const feedingBehaviors = {
-  Cow: 'GRAZING',
-  Deer: 'GRAZING',
-  Bear: 'EATING',
-  Wolf: 'EATING',
-  Tiger: 'EATING',
-  Elephant: 'FEEDING',
+  'Punjab Urial': 'GRAZING',
+  Markhor: 'BROWSING',
+  'Snow Leopard': 'RESTING',
+  'Himalayan Brown Bear': 'FORAGING',
+  'Sindh Ibex': 'GRAZING',
+  Chinkara: 'GRAZING',
 };
 
 const speedRangesMetersPerSecond = {
-  Cow: [0.5, 1.6],
-  Deer: [0.8, 3.5],
-  Bear: [0.3, 1.8],
-  Wolf: [1, 4],
-  Tiger: [0.5, 2.5],
-  Elephant: [0.2, 1.7],
+  'Punjab Urial': [0.5, 2.5],
+  Markhor: [0.5, 2.5],
+  'Snow Leopard': [0.5, 3],
+  'Himalayan Brown Bear': [0.3, 2],
+  'Sindh Ibex': [0.5, 2.5],
+  Chinkara: [0.8, 3.5],
 };
 
 function randomBetween(random, minimum, maximum) {
@@ -51,7 +51,7 @@ function createAnimalSimulator({
     };
     states.set(animal.id, state);
     await animalModel.update(animal.id, {
-      behavior: feedingBehaviors[animal.species] || 'EATING',
+      behavior: feedingBehaviors[animal.species] || 'FORAGING',
       speed: 0,
       targetLat: animal.lat,
       targetLng: animal.lng,
@@ -61,7 +61,7 @@ function createAnimalSimulator({
       lng: animal.lng,
       time: new Date(at).toISOString(),
       speed: 0,
-      activity: feedingBehaviors[animal.species] || 'EATING',
+      activity: feedingBehaviors[animal.species] || 'FORAGING',
     });
     return state;
   }
@@ -98,7 +98,7 @@ function createAnimalSimulator({
     state.phase = 'feeding';
     state.nextTransitionAt = at + randomBetween(random, 20_000, 45_000);
     await animalModel.update(animal.id, {
-      behavior: feedingBehaviors[animal.species] || 'EATING',
+      behavior: feedingBehaviors[animal.species] || 'FORAGING',
       speed: 0,
       targetLat: animal.lat,
       targetLng: animal.lng,

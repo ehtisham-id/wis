@@ -28,7 +28,7 @@ test('renders the componentized dashboard with current server data', async () =>
   assert.match(html, /id="page-animals"/);
   assert.match(html, /id="page-incidents"/);
   assert.match(html, /id="page-reports"/);
-  assert.match(html, /"id":"COW-001"/);
+  assert.match(html, /"id":"MARK-001"/);
 });
 
 test('renders newly created API data into the next EJS page response', async () => {
@@ -36,9 +36,9 @@ test('renders newly created API data into the next EJS page response', async () 
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      species: 'Deer',
+      species: 'Chinkara',
       name: 'EJS Page Check',
-      breed: 'White-tailed',
+      breed: 'Indian gazelle',
       gender: 'Female',
       age: 2,
       weight: 35,

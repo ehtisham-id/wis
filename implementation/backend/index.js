@@ -23,6 +23,9 @@ async function startServer() {
 
 startServer().catch(async (error) => {
   console.error(`Backend startup failed: ${error.message}`);
+  if (error.cause) {
+    console.error(`Startup cause: ${error.cause.name}: ${error.cause.message}`);
+  }
   await documentDb.close();
   process.exitCode = 1;
 });

@@ -19,7 +19,7 @@ AZURE_DOCUMENT_DB=<Azure DocumentDB MongoDB connection string>
 AZURE_DOCUMENT_DB_NAME=wis
 ```
 
-`AZURE_DOCUMENT_DB_NAME` is optional and defaults to `wis`. The application connects and initializes collections before listening on `http://localhost:3000` by default. Set `PORT` to use a different port. Startup fails explicitly if the connection string is missing or the database is unreachable. The tests use in-memory models and do not require Azure.
+`AZURE_DOCUMENT_DB_NAME` is optional and defaults to `wis`. The application connects and initializes collections before listening on `http://localhost:3000` by default. Set `PORT` to use a different port. Startup fails explicitly if the connection string is missing or the database is unreachable, and reports the underlying connection error. The tests use in-memory models and do not require Azure.
 
 Run the tests with:
 

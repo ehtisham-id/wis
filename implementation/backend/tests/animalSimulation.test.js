@@ -5,20 +5,20 @@ const { createAnimalSimulator } = require('../services/animalSimulationService')
 test('animals feed, then walk to random nearby waypoints, then rest', async () => {
   let currentTime = 0;
   const animal = {
-    id: 'COW-001',
-    species: 'Cow',
+    id: 'MARK-001',
+    species: 'Markhor',
     zoneId: 'zone1',
-    lat: 33.706,
-    lng: 73.04,
-    targetLat: 33.706,
-    targetLng: 73.04,
+    lat: 35.90,
+    lng: 71.79,
+    targetLat: 35.90,
+    targetLng: 71.79,
     speed: 0,
     hr: 72,
-    behavior: 'GRAZING',
+    behavior: 'BROWSING',
   };
   const zone = {
     id: 'zone1',
-    bounds: [[33.7, 73.03], [33.712, 73.05]],
+    bounds: [[35.89, 71.78], [35.91, 71.80]],
   };
   const history = [];
   const animalModel = {
@@ -39,7 +39,7 @@ test('animals feed, then walk to random nearby waypoints, then rest', async () =
     for (currentTime = 1_000; currentTime <= 24_000; currentTime += 1_000) {
       await simulator.tick(currentTime);
     }
-    assert.equal(animal.behavior, 'GRAZING');
+    assert.equal(animal.behavior, 'BROWSING');
     assert.equal(animal.speed, 0);
     const restingHeartRate = animal.hr;
 
@@ -47,10 +47,10 @@ test('animals feed, then walk to random nearby waypoints, then rest', async () =
     await simulator.tick(currentTime);
     assert.equal(animal.behavior, 'WALKING');
     assert.ok(animal.speed > 0);
-    assert.ok(animal.speed <= 1.6);
-    assert.notEqual(animal.lat, 33.706);
+    assert.ok(animal.speed <= 2.5);
+    assert.notEqual(animal.lat, 35.90);
     assert.ok(animal.hr > restingHeartRate);
-    assert.ok(animal.hr >= 48 && animal.hr <= 110);
+    assert.ok(animal.hr >= 48 && animal.hr <= 120);
 
     for (currentTime = 26_000; currentTime <= 40_000; currentTime += 1_000) {
       await simulator.tick(currentTime);

@@ -11,25 +11,28 @@
   let animals = JSON.parse(JSON.stringify(INITIAL_ANIMALS));
 
   const SPRITES = {
-    Cow:'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Cow/3D/cow_3d.png',
-    Deer:'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Deer/3D/deer_3d.png',
-    Bear:'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Bear/3D/bear_3d.png',
-    Wolf:'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Wolf/3D/wolf_3d.png',
-    Tiger:'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Tiger%20Face/3D/tiger_face_3d.png',
-    Elephant:'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Elephant/3D/elephant_3d.png',
+    'Punjab Urial':'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Deer/3D/deer_3d.png',
+    Markhor:'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Deer/3D/deer_3d.png',
+    'Snow Leopard':'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Tiger%20Face/3D/tiger_face_3d.png',
+    'Himalayan Brown Bear':'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Bear/3D/bear_3d.png',
+    'Sindh Ibex':'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Deer/3D/deer_3d.png',
+    Chinkara:'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Deer/3D/deer_3d.png',
   };
   const SPRITES_FALLBACK = {
-    Cow:'https://openmoji.org/data/color/svg/1F404.svg', Deer:'https://openmoji.org/data/color/svg/1F98C.svg',
-    Bear:'https://openmoji.org/data/color/svg/1F43B.svg', Wolf:'https://openmoji.org/data/color/svg/1F43A.svg',
-    Tiger:'https://openmoji.org/data/color/svg/1F42F.svg', Elephant:'https://openmoji.org/data/color/svg/1F418.svg',
+    'Punjab Urial':'https://openmoji.org/data/color/svg/1F410.svg',
+    Markhor:'https://openmoji.org/data/color/svg/1F410.svg',
+    'Snow Leopard':'https://openmoji.org/data/color/svg/1F406.svg',
+    'Himalayan Brown Bear':'https://openmoji.org/data/color/svg/1F43B.svg',
+    'Sindh Ibex':'https://openmoji.org/data/color/svg/1F410.svg',
+    Chinkara:'https://openmoji.org/data/color/svg/1F98C.svg',
   };
   const PHOTOS = {
-    Cow:'/images/cow.jpg',
-    Deer:'https://images.unsplash.com/photo-1484406566174-9da000fda645?w=500&h=400&fit=crop&crop=entropy',
-    Bear:'https://images.unsplash.com/photo-1589656966895-2f33e7653819?w=500&h=400&fit=crop&crop=entropy',
-    Wolf:'https://images.unsplash.com/photo-1564466809058-bf4114d55352?w=500&h=400&fit=crop&crop=entropy',
-    Tiger:'https://images.unsplash.com/photo-1615963244664-5b845b2025ee?w=500&h=400&fit=crop&crop=entropy',
-    Elephant:'https://images.unsplash.com/photo-1557050543-4d5f4e07ef46?w=500&h=400&fit=crop&crop=entropy',
+    'Punjab Urial':'https://images.unsplash.com/photo-1484406566174-9da000fda645?w=500&h=400&fit=crop&crop=entropy',
+    Markhor:'https://images.unsplash.com/photo-1484406566174-9da000fda645?w=500&h=400&fit=crop&crop=entropy',
+    'Snow Leopard':'https://images.unsplash.com/photo-1615963244664-5b845b2025ee?w=500&h=400&fit=crop&crop=entropy',
+    'Himalayan Brown Bear':'https://images.unsplash.com/photo-1589656966895-2f33e7653819?w=500&h=400&fit=crop&crop=entropy',
+    'Sindh Ibex':'https://images.unsplash.com/photo-1484406566174-9da000fda645?w=500&h=400&fit=crop&crop=entropy',
+    Chinkara:'https://images.unsplash.com/photo-1484406566174-9da000fda645?w=500&h=400&fit=crop&crop=entropy',
   };
 
   const ROLES = {
@@ -90,7 +93,7 @@
   };
 
   let currentRole = 'admin';
-  let selectedAnimalId = 'COW-001';
+  let selectedAnimalId = 'MARK-001';
   let simulationRunning = true;
   let map, mapFull, mapPatrol, mapFullscreen, historyMiniMap;
   let drawMode = false;
@@ -165,7 +168,7 @@
       marker.id = containerId + '-' + a.id;
       marker.dataset.animalId = a.id;
       const healthClass = a.health.toLowerCase();
-      const sprite = SPRITES[a.species] || SPRITES.Cow;
+      const sprite = SPRITES[a.species] || SPRITES.Markhor;
       const zone = ZONES.find(z => z.id === a.zoneId);
       marker.innerHTML = `
         <div class="animal-tooltip">
@@ -218,7 +221,7 @@
     document.getElementById('panelHealthBadge').textContent = healthLabel;
     document.getElementById('panelHealthBadge').className = 'health-badge ' + a.health.toLowerCase();
     document.getElementById('panelAnimalSub').textContent = `${a.breed} · ${a.gender} · ${a.age} years`;
-    document.getElementById('panelAnimalImg').src = PHOTOS[a.species] || PHOTOS.Cow;
+    document.getElementById('panelAnimalImg').src = PHOTOS[a.species] || PHOTOS.Markhor;
     document.getElementById('infoSpecies').textContent = a.species;
     document.getElementById('infoBreed').textContent = a.breed;
     document.getElementById('infoGender').textContent = a.gender;
@@ -507,10 +510,10 @@
     const container = document.getElementById('webhookEvents');
     if (!container) return;
     const events = [
-      { type: 'animal.moved', time: '10:42 AM', target: 'DEER-001' },
-      { type: 'health.alert', time: '10:15 AM', target: 'COW-001' },
-      { type: 'sensor.offline', time: '09:38 AM', target: 'WOLF-001' },
-      { type: 'zone.entered', time: '09:12 AM', target: 'TIGER-001' },
+      { type: 'animal.moved', time: '10:42 AM', target: 'CHIN-001' },
+      { type: 'health.alert', time: '10:15 AM', target: 'SNOW-001' },
+      { type: 'sensor.offline', time: '09:38 AM', target: 'MARK-001' },
+      { type: 'zone.entered', time: '09:12 AM', target: 'SIND-001' },
     ];
     container.innerHTML = events.map(e => `
       <div class="endpoint-row"><span class="method-badge post">POST</span><span class="endpoint-path">${e.type}</span><span class="endpoint-desc">${e.target} · ${e.time}</span></div>
@@ -551,11 +554,11 @@
   function renderSpeciesList() {
     const counts = {};
     animals.forEach(a => counts[a.species] = (counts[a.species] || 0) + 1);
-    const allSpecies = ['Cow', 'Deer', 'Bear', 'Wolf', 'Tiger', 'Elephant'];
+    const allSpecies = ['Punjab Urial', 'Markhor', 'Snow Leopard', 'Himalayan Brown Bear', 'Sindh Ibex', 'Chinkara'];
     document.getElementById('speciesList').innerHTML = allSpecies.map(sp => `
       <div class="species-item" data-species="${sp}">
         <img class="sprite-mini" src="${SPRITES[sp]}" alt="${sp}" onerror="this.src='${SPRITES_FALLBACK[sp]}'">
-        <span>${sp}s</span><span class="count">${counts[sp] || 0}</span>
+        <span>${sp}</span><span class="count">${counts[sp] || 0}</span>
       </div>
     `).join('');
     document.querySelectorAll('.species-item').forEach(item => {
@@ -576,11 +579,11 @@
   // ---------- ACTIVITY & ZONE ----------
   function renderRecentActivity() {
     const events = [
-      { icon: 'fa-paw', color: 'green', text: '<strong>COW-001</strong> is grazing', time: '10:24 AM', sub: 'Zone 2' },
-      { icon: 'fa-shoe-prints', color: 'blue', text: '<strong>DEER-001</strong> moved to Zone 1', time: '09:48 AM', sub: '1.2 km' },
-      { icon: 'fa-moon', color: 'orange', text: '<strong>BEAR-001</strong> resting', time: '09:22 AM', sub: 'Zone 4' },
-      { icon: 'fa-route', color: 'red', text: '<strong>TIGER-001</strong> moved to Zone 1', time: '08:56 AM', sub: '2.3 km' },
-      { icon: 'fa-water', color: 'purple', text: '<strong>WOLF-001</strong> detected near water', time: '08:40 AM', sub: 'Zone 5' },
+      { icon: 'fa-paw', color: 'green', text: '<strong>MARK-001</strong> browsing on a mountain slope', time: '10:24 AM', sub: 'Chitral Gol National Park' },
+      { icon: 'fa-shoe-prints', color: 'blue', text: '<strong>CHIN-001</strong> moved through scrubland', time: '09:48 AM', sub: 'Lal Suhanra National Park' },
+      { icon: 'fa-moon', color: 'orange', text: '<strong>HIMA-001</strong> resting', time: '09:22 AM', sub: 'Deosai National Park' },
+      { icon: 'fa-route', color: 'red', text: '<strong>SNOW-001</strong> moved along a ridgeline', time: '08:56 AM', sub: 'Khunjerab National Park' },
+      { icon: 'fa-water', color: 'purple', text: '<strong>SIND-001</strong> near a seasonal water source', time: '08:40 AM', sub: 'Kirthar National Park' },
     ];
     const container = document.getElementById('recentActivity');
     container.innerHTML = events.map(ev => `
@@ -599,7 +602,10 @@
     animals.forEach(a => counts[a.zoneId] = (counts[a.zoneId] || 0) + 1);
     const container = document.getElementById('zoneGrid');
     container.innerHTML = ZONES.map(z => {
-      const emojis = animals.filter(a => a.zoneId === z.id).map(a => ({ Cow:'🐄', Deer:'🦌', Bear:'🐻', Wolf:'🐺', Tiger:'🐯', Elephant:'🐘' })[a.species] || '🐾').slice(0, 4).join('');
+      const emojis = animals.filter(a => a.zoneId === z.id).map(a => ({
+        'Punjab Urial': '🐐', Markhor: '🐐', 'Snow Leopard': '🐆',
+        'Himalayan Brown Bear': '🐻', 'Sindh Ibex': '🐐', Chinkara: '🦌',
+      })[a.species] || '🐾').slice(0, 4).join('');
       return `
         <div class="zone-item" style="background: ${z.color}40; border-color: ${z.color}80;" data-zone="${z.id}">
           <div class="zone-item-name">${z.name}</div>
@@ -625,12 +631,12 @@
       if (!zone) return;
       if (Math.random() < 0.004) {
         const behaviors = {
-          Cow: ['GRAZING', 'WALKING', 'RESTING', 'EATING'],
-          Deer: ['WALKING', 'GRAZING', 'DRINKING', 'LOOKING_AROUND'],
-          Bear: ['WALKING', 'RESTING', 'INVESTIGATING'],
-          Wolf: ['WALKING', 'INVESTIGATING', 'RESTING', 'LOOKING_AROUND'],
-          Tiger: ['WALKING', 'RESTING', 'STALKING', 'INVESTIGATING'],
-          Elephant: ['WALKING', 'FEEDING', 'DRINKING', 'RESTING'],
+          'Punjab Urial': ['GRAZING', 'WALKING', 'RESTING'],
+          Markhor: ['BROWSING', 'WALKING', 'RESTING'],
+          'Snow Leopard': ['WALKING', 'RESTING', 'STALKING'],
+          'Himalayan Brown Bear': ['FORAGING', 'WALKING', 'RESTING'],
+          'Sindh Ibex': ['GRAZING', 'WALKING', 'RESTING'],
+          Chinkara: ['GRAZING', 'WALKING', 'RESTING'],
         };
         const opts = behaviors[a.species] || ['WALKING'];
         a.behavior = opts[Math.floor(Math.random() * opts.length)];
@@ -1258,7 +1264,7 @@
     if (map) renderAnimalMarkers('animalMarkers', map);
     if (mapFull) renderAnimalMarkers('animalMarkersFull', mapFull);
     renderSpeciesList(); renderAnimalsTable(); renderZoneGrid();
-    selectAnimal('COW-001');
+    selectAnimal('MARK-001');
     showToast('Simulation reset', 'success');
   });
   document.getElementById('exportAllBtn').addEventListener('click', () => { downloadCSV('full'); showToast('Exported all data', 'success'); });
@@ -1277,9 +1283,9 @@
       data: {
         labels: ['12 AM', '4 AM', '8 AM', '12 PM', '4 PM', '8 PM', '12 AM'],
         datasets: [
-          { label: 'Cows', data: [30, 25, 55, 70, 65, 45, 30], borderColor: '#4ade80', backgroundColor: 'rgba(74,222,128,0.1)', borderWidth: 2, tension: 0.4, pointRadius: 3, pointBackgroundColor: '#4ade80', fill: true },
-          { label: 'Deer', data: [20, 35, 45, 40, 50, 55, 25], borderColor: '#3b82f6', borderWidth: 2, tension: 0.4, pointRadius: 3, pointBackgroundColor: '#3b82f6' },
-          { label: 'Bears', data: [15, 20, 30, 35, 40, 30, 20], borderColor: '#f97316', borderWidth: 2, tension: 0.4, pointRadius: 3, pointBackgroundColor: '#f97316' },
+          { label: 'Markhor', data: [30, 25, 55, 70, 65, 45, 30], borderColor: '#4ade80', backgroundColor: 'rgba(74,222,128,0.1)', borderWidth: 2, tension: 0.4, pointRadius: 3, pointBackgroundColor: '#4ade80', fill: true },
+          { label: 'Snow Leopard', data: [20, 35, 45, 40, 50, 55, 25], borderColor: '#3b82f6', borderWidth: 2, tension: 0.4, pointRadius: 3, pointBackgroundColor: '#3b82f6' },
+          { label: 'Chinkara', data: [15, 20, 30, 35, 40, 30, 20], borderColor: '#f97316', borderWidth: 2, tension: 0.4, pointRadius: 3, pointBackgroundColor: '#f97316' },
         ]
       },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top', labels: { color: '#94a3b8', font: { size: 10, family: 'Inter' }, boxWidth: 10, padding: 8, usePointStyle: true, pointStyle: 'circle' } } }, scales: { x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#5b7a8c', font: { size: 9 } } }, y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#5b7a8c', font: { size: 9 } }, beginAtZero: true, max: 100 } } }
@@ -1403,7 +1409,7 @@
     renderApiKeys();
     renderWebhookEvents();
     initCharts();
-    selectAnimal('COW-001');
+    selectAnimal('MARK-001');
     updateZoneSelects();
     setTimeout(initDashboardMap, 150);
     setInterval(() => { updateLivePanel(); if (document.getElementById('page-dashboard').classList.contains('active')) renderZoneGrid(); }, 1500);

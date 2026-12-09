@@ -11,7 +11,7 @@ const simulationRuntime = require('../services/simulationRuntime');
 
 function getInitialState() {
   return {
-    center: [33.6844, 73.0479],
+    center: [30.3753, 69.3451],
     animals: animalModel.findAll(),
     zones: zoneModel.findAll().map((zone) => ({
       ...zone,
