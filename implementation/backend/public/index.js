@@ -137,6 +137,10 @@
   }
 
   function renderAnalytics(analytics) {
+    document.getElementById('dashboardTotal').textContent = analytics.totalAnimals;
+    document.getElementById('dashboardHealthy').textContent = analytics.healthy;
+    document.getElementById('dashboardWarning').textContent = analytics.warning;
+    document.getElementById('dashboardCritical').textContent = analytics.critical;
     document.getElementById('reportTotal').textContent = analytics.totalAnimals;
     document.getElementById('reportHealthy').textContent = analytics.healthy;
     document.getElementById('reportAvgTemp').innerHTML = `${Number(analytics.avgTemp).toFixed(1)}<small style="font-size:0.9rem;">°C</small>`;

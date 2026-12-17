@@ -1,5 +1,14 @@
 <!-- ===== DASHBOARD ===== -->
       <div class="page active" id="page-dashboard">
+        <div class="page-header dashboard-page-header">
+          <div><h2>Dashboard</h2><p>Centralized wildlife monitoring system</p></div>
+        </div>
+        <div class="stats-row dashboard-stats">
+          <div class="stat-card"><div class="stat-card-icon green"><i class="fas fa-paw" aria-hidden="true"></i></div><div><div class="stat-card-label">Total Animals</div><div class="stat-card-value" id="dashboardTotal"><%= initialState.analytics.totalAnimals %></div></div></div>
+          <div class="stat-card"><div class="stat-card-icon green"><i class="fas fa-heart-pulse" aria-hidden="true"></i></div><div><div class="stat-card-label">Healthy</div><div class="stat-card-value" id="dashboardHealthy"><%= initialState.analytics.healthy %></div></div></div>
+          <div class="stat-card"><div class="stat-card-icon orange"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i></div><div><div class="stat-card-label">Under Observation</div><div class="stat-card-value" id="dashboardWarning"><%= initialState.analytics.warning %></div></div></div>
+          <div class="stat-card"><div class="stat-card-icon red"><i class="fas fa-bell" aria-hidden="true"></i></div><div><div class="stat-card-label">Critical Alerts</div><div class="stat-card-value" id="dashboardCritical"><%= initialState.analytics.critical %></div></div></div>
+        </div>
         <div class="map-container">
           <div id="map"></div>
           <div class="animal-markers" id="animalMarkers"></div>
