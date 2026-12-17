@@ -3,6 +3,13 @@ const mobileLocationModel = require('../models/mobileLocationModel');
 const mobileTrackers = require('../data/mobileTrackers');
 const { requiredNumber } = require('./validationService');
 const trackedDeviceIds = new Set(mobileTrackers.map((tracker) => tracker.deviceId));
+const legacyTracker = {
+  deviceId: 'MOBILE-GPS',
+  name: 'Phone GPS',
+  species: 'Unassigned phone',
+  icon: 'fa-location-dot',
+  color: '#0284c7',
+};
 
 function parseTimestamp(value) {
   const isoTimestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i;
@@ -34,11 +41,14 @@ async function findLatest() {
 }
 
 async function findTrackedAnimals() {
-  return {
-    items: await Promise.all(mobileTrackers.map(async (tracker) => ({
+  const items = await Promise.all(mobileTrackers.map(async (tracker) => ({
       ...tracker,
       location: await mobileLocationModel.findByDeviceId(tracker.deviceId),
-    }))),
+  })));
+  const legacyLocation = await mobileLocationModel.findByDeviceId(legacyTracker.deviceId);
+  if (legacyLocation) items.push({ ...legacyTracker, location: legacyLocation });
+  return {
+    items,
   };
 }
 

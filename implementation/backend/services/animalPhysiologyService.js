@@ -5,6 +5,8 @@ const heartRateRanges = {
   'Himalayan Brown Bear': { resting: [40, 70], walking: [65, 110] },
   'Sindh Ibex': { resting: [48, 84], walking: [70, 120] },
   Chinkara: { resting: [40, 80], walking: [90, 150] },
+  Tiger: { resting: [40, 80], walking: [90, 160] },
+  Lion: { resting: [40, 80], walking: [90, 160] },
 };
 
 function getHeartRateRange(species, walking = false) {

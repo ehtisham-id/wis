@@ -18,6 +18,8 @@
     'Himalayan Brown Bear': '🐻',
     'Sindh Ibex': '🐐',
     Chinkara: '🦌',
+    Tiger: '🐅',
+    Lion: '🦁',
   };
   const ANIMAL_ICON_ASSETS = {
     'Punjab Urial': '1f40f',
@@ -26,6 +28,8 @@
     'Himalayan Brown Bear': '1f43b',
     'Sindh Ibex': '1f410',
     Chinkara: '1f98c',
+    Tiger: '1f405',
+    Lion: '1f981',
   };
   const ANIMAL_COLORS = {
     'Punjab Urial': '#d6a64f',
@@ -34,6 +38,8 @@
     'Himalayan Brown Bear': '#b59a79',
     'Sindh Ibex': '#d98974',
     Chinkara: '#9abf65',
+    Tiger: '#e58a32',
+    Lion: '#d9ad4b',
   };
 
   const ROLES = {
@@ -109,6 +115,7 @@
   let animalRefreshDelay = 2000;
   let mobileGpsRefreshErrorShown = false;
   let mobileGpsRefreshDelay = 2000;
+  let mobileGpsHasAutoCentered = false;
   const mobileGpsMarkers = new WeakMap();
   const previousTrackerFixes = new Map();
   const gpsMovementHistory = [];
@@ -163,8 +170,14 @@
   }
 
   function fitAllAnimals(m) {
-    if (!m || animals.length === 0) return;
-    const bounds = L.latLngBounds(animals.map(a => [a.lat, a.lng]));
+    if (!m) return;
+    const points = animals.map((animal) => [animal.lat, animal.lng]);
+    mobileTrackers.forEach((tracker) => {
+      const location = tracker.location || tracker.homeLocation;
+      if (location) points.push([location.latitude, location.longitude]);
+    });
+    if (!points.length) return;
+    const bounds = L.latLngBounds(points);
     m.fitBounds(bounds, { padding: [90, 90], maxZoom: 13 });
   }
 
@@ -174,48 +187,13 @@
     return Number.isFinite(lastSeen) && Date.now() - lastSeen <= 15_000 ? 'online' : 'stale';
   }
 
-  function formatTrackerTime(value) {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return 'time unavailable';
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  }
-
-  function renderMobileTrackerCards() {
-    const container = document.getElementById('mobileTrackerCards');
-    if (container) {
-      container.innerHTML = mobileTrackers.map((tracker) => {
-        const status = getTrackerStatus(tracker);
-        const location = tracker.location;
-        const coordinates = location
-          ? `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}`
-          : 'Waiting for first GPS fix';
-        const metadata = location
-          ? `${Number.isFinite(location.accuracy) ? `±${location.accuracy.toFixed(1)} m accuracy` : 'Accuracy unavailable'} · ${formatTrackerTime(location.receivedAt || location.timestamp)}`
-          : 'No location received';
-        const speed = Number.isFinite(tracker.speedMps)
-          ? `Speed ${tracker.speedMps.toFixed(1)} m/s`
-          : 'Speed —';
-        return `
-          <article class="tracker-card" style="--tracker-color:${tracker.color}">
-            <div class="tracker-photo-wrap">
-              <img class="tracker-photo" src="${tracker.image}" alt="${tracker.imageAlt}" loading="lazy" referrerpolicy="no-referrer">
-              <span class="tracker-photo-fallback" hidden><i class="fas ${tracker.icon}" aria-hidden="true"></i></span>
-              <span class="tracker-status ${status}"><span></span>${status === 'online' ? 'Live' : status === 'stale' ? 'Stale' : 'Waiting'}</span>
-            </div>
-            <div class="tracker-card-body">
-              <div class="tracker-card-heading"><div><h4>${tracker.name}</h4><span>${tracker.species} · ${tracker.breed}</span></div><i class="fas ${tracker.icon} tracker-species-icon" aria-hidden="true"></i></div>
-              <div class="tracker-reading"><i class="fas fa-location-dot" aria-hidden="true"></i><span>${coordinates}</span></div>
-              <div class="tracker-reading tracker-reading-meta"><i class="fas fa-crosshairs" aria-hidden="true"></i><span>${metadata}</span></div>
-              <div class="tracker-card-footer"><span class="tracker-speed">${speed}</span><button type="button" class="filter-btn" data-focus-tracker="${tracker.deviceId}" ${location ? '' : 'disabled'}><i class="fas fa-map-marker-alt" aria-hidden="true"></i> Locate</button></div>
-            </div>
-          </article>`;
-      }).join('');
-    }
-
+  function updateMobileGpsSummary() {
     const liveCount = mobileTrackers.filter((tracker) => getTrackerStatus(tracker) === 'online').length;
     const staleCount = mobileTrackers.filter((tracker) => getTrackerStatus(tracker) === 'stale').length;
     const waitingCount = mobileTrackers.length - liveCount - staleCount;
-    const summary = `${liveCount} live · ${staleCount} stale · ${waitingCount} waiting`;
+    const summary = liveCount || staleCount
+      ? `${liveCount} live · ${staleCount} stale · ${waitingCount} waiting`
+      : 'Waiting for GPS data';
     document.querySelectorAll('#mobileGpsMapSummary, #mobileGpsFullMapSummary').forEach((element) => {
       element.textContent = summary;
     });
@@ -231,12 +209,14 @@
 
     const activeIds = new Set();
     mobileTrackers.forEach((tracker) => {
-      if (!tracker.location) return;
+      const location = tracker.location || tracker.homeLocation;
+      if (!location) return;
       activeIds.add(tracker.deviceId);
-      const position = [tracker.location.latitude, tracker.location.longitude];
+      const position = [location.latitude, location.longitude];
       let marker = markers.get(tracker.deviceId);
       if (!marker) {
-        const html = `<div class="mobile-gps-marker" style="--tracker-color:${tracker.color}"><span class="mobile-gps-marker-photo"><img src="${tracker.image}" alt=""><i class="fas ${tracker.icon}" aria-hidden="true" hidden></i></span><span class="mobile-gps-marker-label">${tracker.name} · ${tracker.species}</span></div>`;
+        const label = tracker.deviceId === 'MOBILE-GPS' ? tracker.name : `${tracker.name} · GPS`;
+        const html = `<div class="mobile-gps-marker" style="--tracker-color:${tracker.color}"><span class="mobile-gps-marker-icon"><i class="fas ${tracker.icon}" aria-hidden="true"></i></span><span class="mobile-gps-marker-label">${label}</span></div>`;
         marker = L.marker(position, {
           alt: `${tracker.species} GPS location`,
           icon: L.divIcon({
@@ -255,12 +235,11 @@
         marker.setLatLng(position);
       }
 
-      const accuracy = Number.isFinite(tracker.location.accuracy)
-        ? `±${tracker.location.accuracy.toFixed(1)} m`
-        : 'Accuracy unavailable';
-      marker.setTooltipContent(
-        `${tracker.name} (${tracker.species}) · ${tracker.location.latitude.toFixed(6)}, ${tracker.location.longitude.toFixed(6)} · ${accuracy}`,
-      );
+      const accuracy = tracker.location && Number.isFinite(tracker.location.accuracy)
+        ? ` · ±${tracker.location.accuracy.toFixed(1)} m`
+        : '';
+      const fixStatus = tracker.location ? 'GPS fix' : `Waiting for GPS · ${tracker.homeLocationName || 'last known site'}`;
+      marker.setTooltipContent(`${tracker.name} (${tracker.species}) · ${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)} · ${fixStatus}${accuracy}`);
     });
 
     markers.forEach((marker, deviceId) => {
@@ -277,33 +256,45 @@
     updateMobileGpsMarker(mapFullscreen);
   }
 
-  function focusMobileTracker(deviceId) {
-    const tracker = mobileTrackers.find((entry) => entry.deviceId === deviceId);
-    if (!tracker || !tracker.location) {
-      showToast('Waiting for this phone to send a GPS fix.', 'info');
-      return;
-    }
-
-    const mapPage = document.getElementById('page-map');
-    if (mapPage && !mapPage.classList.contains('active')) {
-      document.querySelector('.nav-item[data-page="map"]')?.click();
-      window.setTimeout(() => focusMobileTrackerOnMap(tracker, mapFull), 250);
-      return;
-    }
-    const targetMap = mapPage?.classList.contains('active') ? mapFull : map;
-    focusMobileTrackerOnMap(tracker, targetMap);
+  function getLatestGpsTracker() {
+    return mobileTrackers
+      .filter((tracker) => tracker.location)
+      .sort((left, right) => Date.parse(right.location.receivedAt || right.location.timestamp) -
+        Date.parse(left.location.receivedAt || left.location.timestamp))[0] || null;
   }
 
-  function focusMobileTrackerOnMap(tracker, targetMap) {
-    if (!targetMap) {
-      showToast('The map is not ready yet.', 'warning');
-      return;
-    }
+  function centerOnLatestGps(targetMap) {
+    const tracker = getLatestGpsTracker();
+    if (!targetMap || !tracker) return false;
     targetMap.setView(
       [tracker.location.latitude, tracker.location.longitude],
       Math.max(targetMap.getZoom(), 15),
+      { animate: false },
     );
-    showToast(`Centered on ${tracker.name}'s GPS location.`, 'info');
+    mobileGpsHasAutoCentered = true;
+    return true;
+  }
+
+  function focusLatestMobileGps(mapType) {
+    if (!getLatestGpsTracker()) {
+      showToast('Waiting for the phone to send its first GPS fix.', 'info');
+      return;
+    }
+
+    if (mapType === 'full' && !document.getElementById('page-map').classList.contains('active')) {
+      document.querySelector('.nav-item[data-page="map"]')?.click();
+      window.setTimeout(() => {
+        if (!centerOnLatestGps(mapFull)) showToast('The map is not ready yet.', 'warning');
+      }, 300);
+      return;
+    }
+
+    const targetMap = mapType === 'full' ? mapFull : map;
+    if (!centerOnLatestGps(targetMap)) {
+      showToast('The map is not ready yet.', 'warning');
+      return;
+    }
+    showToast('Centered on the latest phone GPS fix.', 'info');
   }
 
   // ---------- MARKERS ----------
@@ -318,14 +309,6 @@
     const image = event.target;
     if (!(image instanceof HTMLImageElement)) return;
     if (image.classList.contains('species-icon')) image.replaceWith(document.createTextNode(image.alt));
-    if (image.classList.contains('tracker-photo')) {
-      image.hidden = true;
-      image.nextElementSibling.hidden = false;
-    }
-    if (image.closest('.mobile-gps-marker-photo')) {
-      image.hidden = true;
-      image.nextElementSibling.hidden = false;
-    }
   }, true);
 
   function renderAnimalMarkers(containerId, m) {
@@ -521,7 +504,11 @@
 
         if (page === 'dashboard' && map) setTimeout(() => { map.invalidateSize(); updateMarkerPositions(map, 'animalMarkers'); }, 100);
         if (page === 'map') {
-          if (mapFull) setTimeout(() => { mapFull.invalidateSize(); fitAllAnimals(mapFull); updateMarkerPositions(mapFull, 'animalMarkersFull'); }, 100);
+          if (mapFull) setTimeout(() => {
+            mapFull.invalidateSize();
+            if (!centerOnLatestGps(mapFull)) fitAllAnimals(mapFull);
+            updateMarkerPositions(mapFull, 'animalMarkersFull');
+          }, 100);
           else setTimeout(initFullMap, 100);
         }
         if (page === 'patrol') {
@@ -858,7 +845,7 @@
   function renderSpeciesList() {
     const counts = {};
     animals.forEach(a => counts[a.species] = (counts[a.species] || 0) + 1);
-    const allSpecies = ['Punjab Urial', 'Markhor', 'Snow Leopard', 'Himalayan Brown Bear', 'Sindh Ibex', 'Chinkara'];
+    const allSpecies = ['Punjab Urial', 'Markhor', 'Snow Leopard', 'Himalayan Brown Bear', 'Sindh Ibex', 'Chinkara', 'Tiger', 'Lion'];
     document.getElementById('speciesList').innerHTML = allSpecies.map(sp => `
       <div class="species-item" data-species="${sp}">
         <span class="sprite-mini" role="img" aria-label="${sp}">${animalIconMarkup(sp, 'species-icon')}</span>
@@ -1006,7 +993,10 @@
       const result = await response.json();
       if (!result || !Array.isArray(result.items)) throw new Error('Mobile locations API response has no items list');
 
-      const configuredIds = new Set((WIS_INITIAL_STATE.mobileTrackers || []).map((tracker) => tracker.deviceId));
+      const configuredIds = new Set([
+        ...(WIS_INITIAL_STATE.mobileTrackers || []).map((tracker) => tracker.deviceId),
+        'MOBILE-GPS',
+      ]);
       const nextFixChanges = [];
       mobileTrackers = result.items.map((tracker) => {
         if (!configuredIds.has(tracker.deviceId)) throw new Error('Mobile locations API returned an unknown deviceId');
@@ -1019,15 +1009,12 @@
           throw new Error(`Mobile locations API returned invalid coordinates for ${tracker.deviceId}`);
         }
 
-        if (!location) return { ...tracker, speedMps: null };
+        if (!location) return tracker;
         const receivedAt = location.receivedAt || location.timestamp;
         const receivedAtMs = Date.parse(receivedAt);
         const previous = previousTrackerFixes.get(tracker.deviceId);
-        let speedMps = previous ? previous.speedMps : null;
         if (previous && receivedAt !== previous.receivedAt) {
           const distance = distanceBetweenFixesMeters(previous, location);
-          const elapsedSeconds = Math.max((receivedAtMs - previous.receivedAtMs) / 1000, 0.1);
-          speedMps = distance / elapsedSeconds;
           nextFixChanges.push({ deviceId: tracker.deviceId, distance });
         } else if (!previous) {
           nextFixChanges.push({ deviceId: tracker.deviceId, distance: null });
@@ -1037,25 +1024,21 @@
           longitude: location.longitude,
           receivedAt,
           receivedAtMs,
-          speedMps,
         });
-        return { ...tracker, speedMps };
+        return tracker;
       });
 
-      renderMobileTrackerCards();
+      updateMobileGpsSummary();
       updateAllMobileGpsMarkers();
       addGpsMovementSample(nextFixChanges);
-      const errorBanner = document.getElementById('mobileTrackerFeedError');
-      if (errorBanner) errorBanner.hidden = true;
+      if (!mobileGpsHasAutoCentered) {
+        const mapIsActive = document.getElementById('page-map')?.classList.contains('active');
+        centerOnLatestGps(mapIsActive ? mapFull : map);
+      }
 
       mobileGpsRefreshErrorShown = false;
       mobileGpsRefreshDelay = 2000;
     } catch (error) {
-      const errorBanner = document.getElementById('mobileTrackerFeedError');
-      if (errorBanner) {
-        errorBanner.hidden = false;
-        errorBanner.textContent = 'Could not refresh the phone GPS feeds. The last received fixes remain visible.';
-      }
       if (!mobileGpsRefreshErrorShown) {
         console.error('Mobile GPS feeds refresh failed:', error);
         showToast('Unable to load phone GPS feeds.', 'warning');
@@ -1818,7 +1801,9 @@
     map.on('move zoom moveend zoomend', () => updateMarkerPositions(map, 'animalMarkers'));
     renderAnimalMarkers('animalMarkers', map);
     updateMobileGpsMarker(map);
-    setTimeout(() => fitAllAnimals(map), 500);
+    setTimeout(() => {
+      if (!centerOnLatestGps(map)) fitAllAnimals(map);
+    }, 500);
     document.getElementById('zoomIn').addEventListener('click', () => map.zoomIn());
     document.getElementById('zoomOut').addEventListener('click', () => map.zoomOut());
     document.getElementById('resetView').addEventListener('click', () => { fitAllAnimals(map); showToast('Fitted to all animals', 'info'); });
@@ -1835,7 +1820,7 @@
     updateMobileGpsMarker(mapFull);
     setTimeout(() => {
       mapFull.invalidateSize();
-      fitAllAnimals(mapFull);
+      if (!centerOnLatestGps(mapFull)) fitAllAnimals(mapFull);
       updateMarkerPositions(mapFull, 'animalMarkersFull');
     }, 200);
     document.getElementById('zoomInFull').addEventListener('click', () => mapFull.zoomIn());
@@ -1869,13 +1854,13 @@
           updateMobileGpsMarker(mapFullscreen);
           setTimeout(() => {
             mapFullscreen.invalidateSize();
-            fitAllAnimals(mapFullscreen);
+            if (!centerOnLatestGps(mapFullscreen)) fitAllAnimals(mapFullscreen);
           }, 200);
         }
       } else {
         setTimeout(() => {
           mapFullscreen.invalidateSize();
-          fitAllAnimals(mapFullscreen);
+          if (!centerOnLatestGps(mapFullscreen)) fitAllAnimals(mapFullscreen);
         }, 100);
       }
     }, 100);
@@ -1906,14 +1891,10 @@
     updateZoneSelects();
     setTimeout(initDashboardMap, 150);
     refreshAnimalData();
-    renderMobileTrackerCards();
+    updateMobileGpsSummary();
     refreshMobileTrackerData();
-    document.getElementById('mobileTrackerCards')?.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-focus-tracker]');
-      if (button && !button.disabled) focusMobileTracker(button.dataset.focusTracker);
-    });
-    document.querySelectorAll('[data-open-trackers]').forEach((button) => {
-      button.addEventListener('click', () => document.querySelector('.nav-item[data-page="animals"]')?.click());
+    document.querySelectorAll('[data-focus-latest-gps]').forEach((button) => {
+      button.addEventListener('click', () => focusLatestMobileGps(button.dataset.focusLatestGps));
     });
     document.getElementById('viewAllIncidents')?.addEventListener('click', () => {
       document.querySelector('.nav-item[data-page="incidents"]')?.click();

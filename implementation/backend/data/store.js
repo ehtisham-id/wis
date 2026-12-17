@@ -5,6 +5,8 @@ const zones = [
   { id: 'zone4', name: 'Deosai National Park', color: '#5a8a3a', center: { lat: 35.02, lng: 75.42 }, bounds: [[35.01, 75.41], [35.03, 75.43]] },
   { id: 'zone5', name: 'Kirthar National Park', color: '#8a5a3a', center: { lat: 25.50, lng: 67.10 }, bounds: [[25.49, 67.09], [25.51, 67.11]] },
   { id: 'zone6', name: 'Lal Suhanra National Park', color: '#7a7a4a', center: { lat: 29.30, lng: 71.90 }, bounds: [[29.29, 71.89], [29.31, 71.91]] },
+  { id: 'zone7', name: 'Karachi Zoo', color: '#2f8f83', center: { lat: 24.876228, lng: 67.023203 }, bounds: [[24.8747, 67.0213], [24.8778, 67.0251]] },
+  { id: 'zone8', name: 'Quaid-i-Azam University (QAU)', color: '#5487b8', center: { lat: 33.7479, lng: 73.1376 }, bounds: [[33.7415, 73.1285], [33.7545, 73.1475]] },
 ];
 
 const now = new Date();
@@ -17,6 +19,8 @@ const animals = [
   { id: 'HIMA-001', species: 'Himalayan Brown Bear', name: 'Deosai', breed: 'Himalayan brown bear', gender: 'Male', age: 8, weight: 180, zoneId: 'zone4', lat: 35.02, lng: 75.42, behavior: 'RESTING', health: 'HEALTHY', temp: 37.9, hr: 58, speed: 0.6, targetLat: 35.0205, targetLng: 75.4205 },
   { id: 'SIND-001', species: 'Sindh Ibex', name: 'Kirthi', breed: 'Sindh ibex', gender: 'Female', age: 4, weight: 35, zoneId: 'zone5', lat: 25.50, lng: 67.10, behavior: 'GRAZING', health: 'HEALTHY', temp: 38.5, hr: 92, speed: 1.1, targetLat: 25.501, targetLng: 67.101 },
   { id: 'CHIN-001', species: 'Chinkara', name: 'Thari', breed: 'Indian gazelle', gender: 'Male', age: 3, weight: 24, zoneId: 'zone6', lat: 29.30, lng: 71.90, behavior: 'WALKING', health: 'HEALTHY', temp: 38.9, hr: 78, speed: 2.0, targetLat: 29.301, targetLng: 71.901 },
+  { id: 'KZ-TIGER-001', species: 'Tiger', name: 'Karachi Zoo Tiger', breed: 'Bengal tiger', gender: 'Female', age: 7, weight: 140, zoneId: 'zone7', lat: 24.87605, lng: 67.02305, behavior: 'RESTING', health: 'HEALTHY', temp: 38.2, hr: 72, speed: 0, targetLat: 24.87605, targetLng: 67.02305 },
+  { id: 'KZ-LION-001', species: 'Lion', name: 'Karachi Zoo Lion', breed: 'Lion', gender: 'Male', age: 8, weight: 190, zoneId: 'zone7', lat: 24.87640, lng: 67.02335, behavior: 'RESTING', health: 'HEALTHY', temp: 38.5, hr: 68, speed: 0, targetLat: 24.87640, targetLng: 67.02335 },
 ].map((animal) => ({ ...animal, createdAt: timestamp(60 * 24), updatedAt: timestamp(0) }));
 
 const incidents = [
@@ -56,4 +60,9 @@ const users = [
   { id: 5, name: 'Zainab Noor', email: 'z.noor@wildlifehaven.org', role: 'Developer', status: 'Inactive', lastLogin: 'Yesterday' },
 ];
 
-module.exports = { animals, devices, incidents, tasks, users, zones };
+const additiveSeedIds = {
+  zones: ['zone7', 'zone8'],
+  animals: ['KZ-TIGER-001', 'KZ-LION-001'],
+};
+
+module.exports = { additiveSeedIds, animals, devices, incidents, tasks, users, zones };

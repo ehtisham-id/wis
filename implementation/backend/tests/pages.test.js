@@ -29,6 +29,9 @@ test('renders the componentized dashboard with current server data', async () =>
   assert.match(html, /id="page-incidents"/);
   assert.match(html, /id="page-reports"/);
   assert.match(html, /"id":"MARK-001"/);
+  assert.match(html, /data-focus-latest-gps="dashboard"/);
+  assert.match(html, /Quaid-i-Azam University \(QAU\)/);
+  assert.doesNotMatch(html, /id="mobileTrackerCards"/);
 });
 
 test('renders newly created API data into the next EJS page response', async () => {

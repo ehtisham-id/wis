@@ -7,6 +7,8 @@ const feedingBehaviors = {
   'Himalayan Brown Bear': 'FORAGING',
   'Sindh Ibex': 'GRAZING',
   Chinkara: 'GRAZING',
+  Tiger: 'RESTING',
+  Lion: 'RESTING',
 };
 
 const speedRangesMetersPerSecond = {
@@ -16,6 +18,8 @@ const speedRangesMetersPerSecond = {
   'Himalayan Brown Bear': [0.3, 2],
   'Sindh Ibex': [0.5, 2.5],
   Chinkara: [0.8, 3.5],
+  Tiger: [0.5, 4],
+  Lion: [0.5, 4],
 };
 
 function randomBetween(random, minimum, maximum) {

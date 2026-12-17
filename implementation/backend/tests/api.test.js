@@ -32,7 +32,7 @@ test('lists and filters seeded animals with cursor pagination', async () => {
   const firstPage = await fetch(`${baseUrl}/animals?limit=2`);
   assert.equal(firstPage.status, 200);
   const page = await firstPage.json();
-  assert.equal(page.total, 6);
+  assert.equal(page.total, 8);
   assert.equal(page.items.length, 2);
   assert.ok(page.nextCursor);
 
@@ -56,15 +56,18 @@ test('lists and filters seeded animals with cursor pagination', async () => {
   const allAnimalsResponse = await fetch(`${baseUrl}/animals?limit=100`);
   const allAnimals = (await allAnimalsResponse.json()).items;
   assert.deepEqual(allAnimals.map((animal) => animal.species), [
-    'Punjab Urial', 'Markhor', 'Snow Leopard', 'Himalayan Brown Bear', 'Sindh Ibex', 'Chinkara',
+    'Punjab Urial', 'Markhor', 'Snow Leopard', 'Himalayan Brown Bear', 'Sindh Ibex', 'Chinkara', 'Tiger', 'Lion',
   ]);
-  for (const animal of allAnimals) {
+  for (const [index, animal] of allAnimals.entries()) {
     const habitat = zoneItems.find((zone) => zone.id === animal.zoneId);
     assert.ok(habitat, `${animal.id} should reference a known protected area`);
-    assert.deepEqual({ lat: animal.lat, lng: animal.lng }, habitat.center);
+    if (index < 6) assert.deepEqual({ lat: animal.lat, lng: animal.lng }, habitat.center);
     assert.ok(animal.lat >= habitat.bounds[0][0] && animal.lat <= habitat.bounds[1][0]);
     assert.ok(animal.lng >= habitat.bounds[0][1] && animal.lng <= habitat.bounds[1][1]);
   }
+  assert.equal(zoneItems.find((zone) => zone.id === 'zone7').name, 'Karachi Zoo');
+  assert.deepEqual(zoneItems.find((zone) => zone.id === 'zone7').center, { lat: 24.876228, lng: 67.023203 });
+  assert.equal(zoneItems.find((zone) => zone.id === 'zone8').name, 'Quaid-i-Azam University (QAU)');
 });
 
 test('returns history, observations, alerts, zones, and analytics in API shapes', async () => {
@@ -87,10 +90,10 @@ test('returns history, observations, alerts, zones, and analytics in API shapes'
   assert.equal(heartRatePoint.temperature, null);
   assert.equal(typeof heartRatePoint.heartRate, 'number');
   assert.ok((await alerts.json()).items.every((item) => item.status === 'Open'));
-  assert.equal((await zones.json()).items.length, 6);
+  assert.equal((await zones.json()).items.length, 8);
   const analyticsBody = await analytics.json();
-  assert.equal(analyticsBody.totalAnimals, 6);
-  assert.equal(analyticsBody.healthy, 6);
+  assert.equal(analyticsBody.totalAnimals, 8);
+  assert.equal(analyticsBody.healthy, 8);
   assert.equal(typeof analyticsBody.speciesCounts.Markhor, 'number');
 });
 
@@ -123,6 +126,10 @@ test('accepts mobile GPS updates, validates coordinates, and exposes the latest 
 
   const latest = await fetch(`${baseUrl}/location`);
   assert.deepEqual((await latest.json()).location, body.location);
+  const locations = await fetch(`${baseUrl}/locations`);
+  const unassignedFeed = (await locations.json()).items.find((item) => item.deviceId === 'MOBILE-GPS');
+  assert.equal(unassignedFeed.name, 'Phone GPS');
+  assert.deepEqual(unassignedFeed.location, body.location);
 
   const coordinatesOnly = await fetch(`${baseUrl}/location`, {
     method: 'POST',
@@ -171,7 +178,7 @@ test('keeps Dog, Cat, and Cow phone GPS feeds separate by deviceId', async () =>
   const response = await fetch(`${baseUrl}/locations`);
   assert.equal(response.status, 200);
   const { items } = await response.json();
-  assert.deepEqual(items.map((item) => item.deviceId), ['DOG-001', 'CAT-001', 'COW-001']);
+  assert.deepEqual(items.map((item) => item.deviceId), ['DOG-001', 'CAT-001', 'COW-001', 'MOBILE-GPS']);
   feeds.forEach((feed, index) => {
     assert.equal(items[index].location.latitude, feed.latitude);
     assert.equal(items[index].location.longitude, feed.longitude);
@@ -266,7 +273,7 @@ test('lists and creates tasks, devices, users, and zones', async () => {
     new Set(userItems.map((user) => user.role)),
     new Set(['Admin', 'Data Entry Operator', 'Researcher', 'Government Official', 'Developer']),
   );
-  assert.equal((await zones.json()).items.length, 7);
+  assert.equal((await zones.json()).items.length, 9);
 
   const unsupportedRole = await fetch(`${baseUrl}/users`, {
     method: 'POST',

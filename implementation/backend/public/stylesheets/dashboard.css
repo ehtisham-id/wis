@@ -196,6 +196,7 @@
     .legend-dot.tracker-dog { background: #38bdf8; color: #38bdf8; }
     .legend-dot.tracker-cat { background: #fbbf24; color: #fbbf24; }
     .legend-dot.tracker-cow { background: #a78bfa; color: #a78bfa; }
+    .legend-dot.mobile-gps { background: #0284c7; color: #0284c7; }
     .map-icon-credit { margin-top: 0.5rem; padding-top: 0.45rem; border-top: 1px solid #2a3a42; color: #6b8598; font-size: 0.58rem; }
     .map-icon-credit a { color: #94a3b8; text-decoration: underline; text-underline-offset: 2px; }
     .mobile-gps-status { position: absolute; top: 1rem; right: 4.5rem; z-index: 600; display: flex; align-items: center; gap: 0.65rem; width: min(320px, calc(100% - 6rem)); padding: 0.7rem 0.75rem; background: rgba(11, 17, 21, 0.95); border: 1px solid rgba(56, 189, 248, 0.55); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); color: #e0f2fe; }
@@ -209,46 +210,8 @@
     .mobile-gps-focus:hover, .mobile-gps-focus:focus-visible { background: rgba(56, 189, 248, 0.24); outline: 2px solid #7dd3fc; outline-offset: 2px; }
     .mobile-gps-leaflet-icon { background: transparent; border: 0; }
     .mobile-gps-marker { display: flex; align-items: center; flex-direction: column; gap: 0.15rem; color: #e0f2fe; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.75)); }
-    .mobile-gps-marker-photo { display: grid; place-items: center; width: 2.65rem; height: 2.65rem; overflow: hidden; border: 3px solid var(--tracker-color); border-radius: 50%; background: #0b1115; box-shadow: 0 0 0 4px rgba(11, 17, 21, 0.7); }
-    .mobile-gps-marker-photo img { width: 100%; height: 100%; object-fit: cover; }
-    .mobile-gps-marker-photo i { color: var(--tracker-color); font-size: 1.2rem; }
+    .mobile-gps-marker-icon { display: grid; place-items: center; width: 2.65rem; height: 2.65rem; border: 3px solid var(--tracker-color); border-radius: 50%; background: #fff; color: var(--tracker-color); font-size: 1.2rem; box-shadow: 0 0 0 4px rgba(11, 17, 21, 0.25); }
     .mobile-gps-marker-label { border: 1px solid var(--tracker-color); border-radius: 1rem; padding: 0.12rem 0.4rem; background: rgba(7, 17, 25, 0.97); color: #f0f9ff; font-size: 0.58rem; font-weight: 800; letter-spacing: 0.04em; white-space: nowrap; }
-
-    .tracker-section { display: flex; flex-direction: column; gap: 0.8rem; }
-    .tracker-section-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
-    .tracker-section-heading h3 { color: #f0f9ff; font-size: 1rem; font-weight: 750; }
-    .tracker-section-heading h3 i { margin-right: 0.4rem; color: #38bdf8; }
-    .tracker-section-heading p, .tracker-demo-note, .tracker-photo-credit { color: #8195a5; font-size: 0.72rem; }
-    .tracker-demo-note { padding: 0.3rem 0.6rem; border: 1px solid #344453; border-radius: 2rem; }
-    .tracker-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 0.8rem; }
-    .tracker-card { overflow: hidden; min-width: 0; border: 1px solid #243642; border-radius: 14px; background: #0b1115; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2); }
-    .tracker-photo-wrap { position: relative; height: 138px; overflow: hidden; background: linear-gradient(135deg, #1d2b35, #10181f); }
-    .tracker-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .tracker-photo[hidden], .tracker-photo-fallback[hidden], .mobile-gps-marker-photo [hidden] { display: none; }
-    .tracker-photo-fallback { position: absolute; inset: 0; display: grid; place-items: center; color: var(--tracker-color); font-size: 3rem; }
-    .tracker-status { position: absolute; top: 0.65rem; right: 0.65rem; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.55rem; border: 1px solid rgba(255,255,255,0.12); border-radius: 2rem; background: rgba(7, 17, 25, 0.9); color: #cbd5e1; font-size: 0.65rem; font-weight: 700; }
-    .tracker-status > span { width: 7px; height: 7px; border-radius: 50%; background: #64748b; }
-    .tracker-status.online { color: #86efac; }
-    .tracker-status.online > span { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
-    .tracker-status.stale { color: #fbbf24; }
-    .tracker-status.stale > span { background: #fbbf24; }
-    .tracker-status.waiting > span { background: #64748b; }
-    .tracker-card-body { padding: 0.8rem; }
-    .tracker-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.75rem; }
-    .tracker-card-heading h4 { color: #f0f9ff; font-size: 0.95rem; font-weight: 750; }
-    .tracker-card-heading span { color: #8195a5; font-size: 0.68rem; }
-    .tracker-species-icon { color: var(--tracker-color); font-size: 1.15rem; }
-    .tracker-reading { display: flex; align-items: center; gap: 0.45rem; min-width: 0; margin-bottom: 0.35rem; color: #e0e7ee; font-size: 0.72rem; font-variant-numeric: tabular-nums; }
-    .tracker-reading i { width: 14px; flex: 0 0 14px; color: var(--tracker-color); text-align: center; }
-    .tracker-reading span { min-width: 0; overflow-wrap: anywhere; }
-    .tracker-reading-meta { color: #8195a5; font-size: 0.65rem; }
-    .tracker-card-footer { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; border-top: 1px solid #1f333d; margin-top: 0.65rem; padding-top: 0.65rem; }
-    .tracker-speed { color: #94a3b8; font-size: 0.67rem; font-variant-numeric: tabular-nums; }
-    .tracker-card-footer .filter-btn { padding: 0.35rem 0.6rem; font-size: 0.68rem; }
-    .tracker-card-footer .filter-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .tracker-photo-credit { font-size: 0.62rem; }
-    .tracker-photo-credit a { color: #a5b4c3; }
-    .tracker-feed-error { padding: 0.65rem 0.8rem; border: 1px solid rgba(249, 115, 22, 0.45); border-radius: 10px; background: rgba(249, 115, 22, 0.08); color: #fdba74; font-size: 0.75rem; }
 
     .incident-preview-list { display: flex; flex-direction: column; gap: 0.5rem; overflow: auto; min-height: 0; }
     .incident-preview-item { display: flex; align-items: flex-start; gap: 0.55rem; width: 100%; padding: 0.5rem; border: 1px solid #1f333d; border-radius: 9px; background: #10181f; color: inherit; text-align: left; font: inherit; cursor: pointer; }
@@ -556,8 +519,6 @@
       .map-legend { bottom: 0.65rem; left: 0.65rem; padding: 0.65rem 0.75rem; }
       .mobile-gps-status, .map-container-full .mobile-gps-status { top: 4.25rem; right: 0.65rem; width: min(270px, calc(100% - 1.3rem)); padding: 0.55rem; gap: 0.45rem; }
       .mobile-gps-status-icon { flex-basis: 1.75rem; width: 1.75rem; height: 1.75rem; }
-      .tracker-card-grid { grid-template-columns: 1fr; }
-      .tracker-photo-wrap { height: 170px; }
       .leaflet-control-attribution { max-width: 58%; font-size: 8px !important; }
       .animal-marker .animal-label { display: none; }
       .animal-marker.selected .animal-label { display: flex; }
@@ -677,19 +638,6 @@
     .incident-preview-copy strong { color: #2c4035; }
     .incident-preview-copy span { color: #718078; }
     .incident-preview-empty { color: #718078; }
-    .tracker-section-heading h3, .tracker-card-heading h4 { color: #24382d; }
-    .tracker-section-heading p, .tracker-demo-note, .tracker-photo-credit, .tracker-card-heading span { color: #718078; }
-    .tracker-demo-note { border-color: #dce6e0; }
-    .tracker-card { background: #fff; border-color: #e0e8e4; box-shadow: 0 2px 8px rgba(30,55,43,.05); }
-    .tracker-photo-wrap { background: #e8efeb; }
-    .tracker-card-body { color: #27392f; }
-    .tracker-reading { color: #354a3e; }
-    .tracker-reading-meta, .tracker-speed { color: #718078; }
-    .tracker-card-footer { border-color: #e7ede9; }
-    .tracker-status { border-color: #e0e8e4; background: rgba(255,255,255,.95); color: #64746b; }
-    .tracker-status.online { color: #237b43; }
-    .tracker-status.stale { color: #a76a14; }
-    .tracker-feed-error { background: #fff8ed; border-color: #f0d7ad; color: #875a18; }
 
     .filter-btn { background: #fff; border-color: #dfe7e3; color: #53665b; border-radius: 8px; }
     .filter-btn:hover, .filter-btn.active { border-color: #388652; background: #edf6f0; color: #267343; }
@@ -754,7 +702,6 @@
       .dashboard-stats .stat-card-label { font-size: .6rem; }
       .dashboard-stats .stat-card-value { font-size: 1.1rem; }
       #page-dashboard .map-container { min-height: 320px; }
-      .tracker-card-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
       .mobile-gps-status, .map-container-full .mobile-gps-status { top: 4.25rem; right: .65rem; width: min(270px, calc(100% - 1.3rem)); padding: .55rem; gap: .45rem; }
       .map-legend { max-width: min(220px, calc(100% - 1.3rem)); }
       .form-row { grid-template-columns: 1fr; }

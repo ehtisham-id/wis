@@ -8,7 +8,7 @@ function getDatabase() {
   return database;
 }
 
-async function seedAndLoadCollection(db, name, seedRecords, targetRecords, key = 'id') {
+async function seedAndLoadCollection(db, name, seedRecords, targetRecords, key = 'id', additiveSeedIds = []) {
   const collection = db.collection(name);
   await collection.createIndex({ [key]: 1 }, { unique: true });
 
@@ -21,6 +21,17 @@ async function seedAndLoadCollection(db, name, seedRecords, targetRecords, key =
         ? writeErrors.every((writeError) => writeError.code === 11000)
         : error.code === 11000;
       if (!duplicateOnly) throw error;
+    }
+  } else {
+    const additiveIds = new Set(additiveSeedIds);
+    for (const record of seedRecords) {
+      if (additiveIds.has(record[key])) {
+        await collection.updateOne(
+          { [key]: record[key] },
+          { $setOnInsert: record },
+          { upsert: true },
+        );
+      }
     }
   }
 
@@ -45,8 +56,8 @@ async function connectAndSeed() {
 
     const seedData = require('./store');
     const animalModel = require('../models/animalModel');
-    await seedAndLoadCollection(database, 'animals', seedData.animals, seedData.animals);
-    await seedAndLoadCollection(database, 'zones', seedData.zones, seedData.zones);
+    await seedAndLoadCollection(database, 'animals', seedData.animals, seedData.animals, 'id', seedData.additiveSeedIds.animals);
+    await seedAndLoadCollection(database, 'zones', seedData.zones, seedData.zones, 'id', seedData.additiveSeedIds.zones);
     await seedAndLoadCollection(database, 'incidents', seedData.incidents, seedData.incidents);
     await seedAndLoadCollection(database, 'tasks', seedData.tasks, seedData.tasks);
     await seedAndLoadCollection(database, 'devices', seedData.devices, seedData.devices);
@@ -60,7 +71,7 @@ async function connectAndSeed() {
       points: animalModel.findHistory(animalId),
     }));
     const historyRecords = [];
-    await seedAndLoadCollection(database, 'animal_history', historySeed, historyRecords, 'animalId');
+    await seedAndLoadCollection(database, 'animal_history', historySeed, historyRecords, 'animalId', seedData.additiveSeedIds.animals);
     animalModel.replaceHistories(historyRecords);
   } catch (error) {
     database = null;

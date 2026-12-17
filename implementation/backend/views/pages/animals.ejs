@@ -4,34 +4,6 @@
           <div><h2>All Animals</h2><p>Browse and manage all monitored wildlife</p></div>
           <div class="page-header-actions"><button class="btn-primary" id="addAnimalBtn2"><i class="fas fa-plus"></i> Add Animal</button></div>
         </div>
-        <section class="tracker-section" aria-labelledby="trackerSectionTitle">
-          <div class="tracker-section-heading">
-            <div>
-              <h3 id="trackerSectionTitle"><i class="fas fa-mobile-screen-button" aria-hidden="true"></i> Phone GPS animals</h3>
-              <p>Three independent phone feeds · location only, no health sensors</p>
-            </div>
-            <span class="tracker-demo-note">Demo profiles · live coordinates</span>
-          </div>
-          <div class="tracker-feed-error" id="mobileTrackerFeedError" role="status" hidden></div>
-          <div class="tracker-card-grid" id="mobileTrackerCards">
-            <% initialState.mobileTrackers.forEach((tracker) => { %>
-              <article class="tracker-card" style="--tracker-color:<%= tracker.color %>">
-                <div class="tracker-photo-wrap">
-                  <img class="tracker-photo" src="<%= tracker.image %>" alt="<%= tracker.imageAlt %>" loading="lazy" referrerpolicy="no-referrer">
-                  <span class="tracker-photo-fallback" hidden><i class="fas <%= tracker.icon %>" aria-hidden="true"></i></span>
-                  <span class="tracker-status waiting" data-tracker-status="<%= tracker.deviceId %>"><span></span>Waiting</span>
-                </div>
-                <div class="tracker-card-body">
-                  <div class="tracker-card-heading"><div><h4><%= tracker.name %></h4><span><%= tracker.species %> · <%= tracker.breed %></span></div><i class="fas <%= tracker.icon %> tracker-species-icon" aria-hidden="true"></i></div>
-                  <div class="tracker-reading"><i class="fas fa-location-dot" aria-hidden="true"></i><span data-tracker-coordinates="<%= tracker.deviceId %>">Waiting for first GPS fix</span></div>
-                  <div class="tracker-reading tracker-reading-meta"><i class="fas fa-crosshairs" aria-hidden="true"></i><span data-tracker-meta="<%= tracker.deviceId %>">No location received</span></div>
-                  <div class="tracker-card-footer"><span class="tracker-speed" data-tracker-speed="<%= tracker.deviceId %>">Speed —</span><button type="button" class="filter-btn" data-focus-tracker="<%= tracker.deviceId %>"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> Locate</button></div>
-                </div>
-              </article>
-            <% }); %>
-          </div>
-          <p class="tracker-photo-credit">Animal photos via <a href="https://unsplash.com/license" target="_blank" rel="noreferrer">Unsplash License</a>. Tracker names and profiles are illustrative; incoming phone fixes are shown as received.</p>
-        </section>
         <div class="filter-bar">
           <button class="filter-btn active" data-filter="all"><i class="fas fa-list"></i> All</button>
           <button class="filter-btn" data-filter="Punjab Urial">🐐 Punjab Urial</button>
@@ -40,6 +12,8 @@
           <button class="filter-btn" data-filter="Himalayan Brown Bear">🐻 Himalayan Brown Bear</button>
           <button class="filter-btn" data-filter="Sindh Ibex">🐐 Sindh Ibex</button>
           <button class="filter-btn" data-filter="Chinkara">🦌 Chinkara</button>
+          <button class="filter-btn" data-filter="Tiger">🐅 Tiger</button>
+          <button class="filter-btn" data-filter="Lion">🦁 Lion</button>
         </div>
         <div class="data-table-wrap">
           <table class="data-table">
