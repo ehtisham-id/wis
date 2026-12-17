@@ -24,6 +24,7 @@ router.get('/health', asyncHandler(healthController.getStatus));
 router.get('/locations', asyncHandler(locationController.getTrackedAnimals));
 router.get('/location', asyncHandler(locationController.getLatest));
 router.post('/location', asyncHandler(locationController.create));
+router.post('/location/:deviceId', asyncHandler(locationController.createForDevice));
 router.get('/animals', asyncHandler(animalController.list));
 router.post('/animals', asyncHandler(animalController.create));
 router.get('/animals/:id/history', asyncHandler(animalController.getHistory));

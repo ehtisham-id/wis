@@ -4,7 +4,6 @@
 
   const WIS_INITIAL_STATE = window.WIS_INITIAL_STATE || {};
   const CENTER = WIS_INITIAL_STATE.center || [33.6844, 73.0479];
-  const zoneLayersByMap = new WeakMap();
   let ZONES = WIS_INITIAL_STATE.zones || [];
   let zoneOverviewSignature = '';
   const INITIAL_ANIMALS = WIS_INITIAL_STATE.animals || [];
@@ -20,6 +19,9 @@
     Chinkara: '🦌',
     Tiger: '🐅',
     Lion: '🦁',
+    Dog: '🐕',
+    Cat: '🐈',
+    Cow: '🐄',
   };
   const ANIMAL_ICON_ASSETS = {
     'Punjab Urial': '1f40f',
@@ -30,6 +32,9 @@
     Chinkara: '1f98c',
     Tiger: '1f405',
     Lion: '1f981',
+    Dog: '1f415',
+    Cat: '1f408',
+    Cow: '1f404',
   };
   const ANIMAL_COLORS = {
     'Punjab Urial': '#d6a64f',
@@ -40,6 +45,9 @@
     Chinkara: '#9abf65',
     Tiger: '#e58a32',
     Lion: '#d9ad4b',
+    Dog: '#38bdf8',
+    Cat: '#fbbf24',
+    Cow: '#a78bfa',
   };
 
   const ROLES = {
@@ -131,6 +139,17 @@
   let devices = WIS_INITIAL_STATE.devices || [];
 
   let users = WIS_INITIAL_STATE.users || [];
+  let operationalRefreshErrorShown = false;
+  let operationalRefreshDelay = 5000;
+
+  async function requestApi(path, options = {}) {
+    const headers = { Accept: 'application/json', ...(options.headers || {}) };
+    if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+    const response = await fetch(path, { ...options, headers });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || `API request failed (${response.status})`);
+    return result;
+  }
 
   // ---------- MAPS ----------
   function initLeafletMap(elementId, options = {}) {
@@ -150,35 +169,21 @@
     return m;
   }
 
-  function addZoneRectangles(m) {
-    if (!m) return;
-    const previousLayer = zoneLayersByMap.get(m);
-    if (previousLayer) m.removeLayer(previousLayer);
-    const zoneLayer = L.layerGroup().addTo(m);
-    zoneLayersByMap.set(m, zoneLayer);
-    ZONES.forEach(z => {
-      L.rectangle(z.bounds, { color: z.color, weight: 2, opacity: 0.85, fillColor: z.color, fillOpacity: 0.08, interactive: false }).addTo(zoneLayer);
-      L.marker(z.center, {
-        icon: L.divIcon({
-          className: 'zone-label',
-          html: `<div style="background:rgba(11,17,21,0.85);color:#e0e7ee;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap;border:1px solid ${z.color};backdrop-filter:blur(8px);">${z.name}</div>`,
-          iconSize: [100, 20], iconAnchor: [50, 10],
-        }),
-        interactive: false,
-      }).addTo(zoneLayer);
-    });
-  }
-
   function fitAllAnimals(m) {
     if (!m) return;
-    const points = animals.map((animal) => [animal.lat, animal.lng]);
-    mobileTrackers.forEach((tracker) => {
-      const location = tracker.location || tracker.homeLocation;
-      if (location) points.push([location.latitude, location.longitude]);
-    });
-    if (!points.length) return;
+    const points = mobileTrackers
+      .filter((tracker) => tracker.location)
+      .map((tracker) => [tracker.location.latitude, tracker.location.longitude]);
+    if (!points.length) {
+      m.setView(CENTER, 13, { animate: false });
+      return;
+    }
+    if (points.length === 1) {
+      m.setView(points[0], 15, { animate: false });
+      return;
+    }
     const bounds = L.latLngBounds(points);
-    m.fitBounds(bounds, { padding: [90, 90], maxZoom: 13 });
+    m.fitBounds(bounds, { padding: [60, 60], maxZoom: 15 });
   }
 
   function getTrackerStatus(tracker) {
@@ -209,16 +214,15 @@
 
     const activeIds = new Set();
     mobileTrackers.forEach((tracker) => {
-      const location = tracker.location || tracker.homeLocation;
+      const location = tracker.location;
       if (!location) return;
       activeIds.add(tracker.deviceId);
       const position = [location.latitude, location.longitude];
       let marker = markers.get(tracker.deviceId);
       if (!marker) {
-        const label = tracker.deviceId === 'MOBILE-GPS' ? tracker.name : `${tracker.name} · GPS`;
-        const html = `<div class="mobile-gps-marker" style="--tracker-color:${tracker.color}"><span class="mobile-gps-marker-icon"><i class="fas ${tracker.icon}" aria-hidden="true"></i></span><span class="mobile-gps-marker-label">${label}</span></div>`;
+        const html = `<div class="mobile-gps-marker" style="--tracker-color:${tracker.color}"><span class="mobile-gps-marker-icon"><i class="fas ${tracker.icon}" aria-hidden="true"></i></span><span class="mobile-gps-marker-label">${tracker.species}</span></div>`;
         marker = L.marker(position, {
-          alt: `${tracker.species} GPS location`,
+          alt: `${tracker.species} live GPS location`,
           icon: L.divIcon({
             className: 'mobile-gps-leaflet-icon',
             html,
@@ -238,8 +242,14 @@
       const accuracy = tracker.location && Number.isFinite(tracker.location.accuracy)
         ? ` · ±${tracker.location.accuracy.toFixed(1)} m`
         : '';
-      const fixStatus = tracker.location ? 'GPS fix' : `Waiting for GPS · ${tracker.homeLocationName || 'last known site'}`;
-      marker.setTooltipContent(`${tracker.name} (${tracker.species}) · ${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)} · ${fixStatus}${accuracy}`);
+      const health = tracker.health.charAt(0) + tracker.health.slice(1).toLowerCase();
+      const healthSource = tracker.healthDataIsSample ? 'sample health data' : 'health telemetry';
+      const speed = Number.isFinite(location.speed) ? location.speed : 0;
+      marker.setTooltipContent(
+        `${tracker.species} · ${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)} · ` +
+        `Live GPS${accuracy} · ${health} (${healthSource}) · ` +
+        `${tracker.temperature.toFixed(1)}°C · ${tracker.heartRate} bpm · ${speed.toFixed(1)} m/s`,
+      );
     });
 
     markers.forEach((marker, deviceId) => {
@@ -277,7 +287,7 @@
 
   function focusLatestMobileGps(mapType) {
     if (!getLatestGpsTracker()) {
-      showToast('Waiting for the phone to send its first GPS fix.', 'info');
+      showToast('Waiting for the first animal GPS fix.', 'info');
       return;
     }
 
@@ -294,7 +304,33 @@
       showToast('The map is not ready yet.', 'warning');
       return;
     }
-    showToast('Centered on the latest phone GPS fix.', 'info');
+    showToast('Centered on the latest animal GPS fix.', 'info');
+  }
+
+  function focusMobileSpecies(species) {
+    const tracker = mobileTrackers.find((item) => item.species === species);
+    if (!tracker) return false;
+
+    const mapNav = document.querySelector('.nav-item[data-page="map"]');
+    if (mapNav && !document.getElementById('page-map')?.classList.contains('active')) {
+      mapNav.click();
+    }
+
+    window.setTimeout(() => {
+      const targetMap = document.getElementById('page-map')?.classList.contains('active')
+        ? mapFull
+        : map;
+      const location = tracker.location;
+      if (!targetMap || !location) {
+        showToast(`No map location is available for ${species}.`, 'warning');
+        return;
+      }
+
+      targetMap.setView([location.latitude, location.longitude], 15, { animate: false });
+      mobileGpsMarkers.get(targetMap)?.get(tracker.deviceId)?.openTooltip();
+      showToast(`Showing ${species} GPS location.`, 'info');
+    }, mapNav ? 250 : 0);
+    return true;
   }
 
   // ---------- MARKERS ----------
@@ -310,83 +346,6 @@
     if (!(image instanceof HTMLImageElement)) return;
     if (image.classList.contains('species-icon')) image.replaceWith(document.createTextNode(image.alt));
   }, true);
-
-  function renderAnimalMarkers(containerId, m) {
-    const container = document.getElementById(containerId);
-    if (!container || !m) return;
-    container.innerHTML = '';
-    animals.forEach(a => {
-      const marker = document.createElement('div');
-      marker.className = 'animal-marker' + (a.id === selectedAnimalId ? ' selected' : '');
-      marker.id = containerId + '-' + a.id;
-      marker.dataset.animalId = a.id;
-      marker.dataset.behavior = a.behavior;
-      marker.dataset.species = a.species;
-      marker.setAttribute('role', 'button');
-      marker.setAttribute('tabindex', '0');
-      marker.setAttribute('aria-label', `${a.species}, ${a.id}, ${a.behavior.toLowerCase()}`);
-      const healthClass = a.health.toLowerCase();
-      const color = ANIMAL_COLORS[a.species] || '#94a3b8';
-      const zone = ZONES.find(z => z.id === a.zoneId);
-      marker.innerHTML = `
-        <div class="animal-tooltip">
-          <div class="tooltip-header"><span class="health-dot" style="background:${a.health === 'HEALTHY' ? '#4ade80' : a.health === 'WARNING' ? '#f97316' : '#ef4444'}"></span>${a.id} · ${a.name}</div>
-          <div class="tooltip-row"><span class="label">Species</span><span class="value">${a.species} · ${a.breed}</span></div>
-          <div class="tooltip-row"><span class="label">Zone</span><span class="value">${zone ? zone.name : '—'}</span></div>
-          <div class="tooltip-row"><span class="label">Health</span><span class="value" data-field="health" style="color:${a.health === 'HEALTHY' ? '#4ade80' : a.health === 'WARNING' ? '#f97316' : '#ef4444'}">${a.health}</span></div>
-          <div class="tooltip-row"><span class="label">Activity</span><span class="value" data-field="activity">${a.behavior.replace('_',' ')}</span></div>
-          <div class="tooltip-row"><span class="label">Speed</span><span class="value" data-field="speed">${a.speed.toFixed(1)} m/s</span></div>
-          <div class="tooltip-row"><span class="label">Temp</span><span class="value" data-field="temp">${a.temp.toFixed(1)}°C</span></div>
-          <div class="tooltip-row"><span class="label">Heart Rate</span><span class="value" data-field="hr">${Math.round(a.hr)} bpm</span></div>
-          <div class="tooltip-hint">Click to view full details</div>
-        </div>
-        <div class="animal-label ${healthClass}"><span class="dot"></span>${a.id}</div>
-        <div class="animal-sprite-wrap"><span class="animal-sprite" role="img" aria-label="${a.species}" style="--species-color:${color}">${animalIconMarkup(a.species, 'species-icon')}</span></div>
-      `;
-      marker.addEventListener('click', (e) => { e.stopPropagation(); selectAnimal(a.id); });
-      marker.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          selectAnimal(a.id);
-        }
-      });
-      container.appendChild(marker);
-    });
-    updateMarkerPositions(m, containerId);
-  }
-
-  function updateMarkerPositions(m, containerId) {
-    if (!m) return;
-    const container = document.getElementById(containerId);
-    if (!container) return;
-    const showZoneLabels = m.getZoom() >= 9;
-    m.getContainer().querySelectorAll('.zone-label').forEach((label) => {
-      label.style.opacity = showZoneLabels ? '1' : '0';
-    });
-    animals.forEach(a => {
-      const el = document.getElementById(containerId + '-' + a.id);
-      if (!el) return;
-      const point = m.latLngToContainerPoint([a.lat, a.lng]);
-      el.style.left = point.x + 'px';
-      el.style.top = point.y + 'px';
-      el.dataset.behavior = a.behavior;
-      el.setAttribute('aria-label', `${a.species}, ${a.id}, ${a.behavior.toLowerCase()}`);
-      const activity = el.querySelector('[data-field="activity"]');
-      const speed = el.querySelector('[data-field="speed"]');
-      const temperature = el.querySelector('[data-field="temp"]');
-      const heartRate = el.querySelector('[data-field="hr"]');
-      if (activity) activity.textContent = a.behavior.replaceAll('_', ' ');
-      if (speed) speed.textContent = `${a.speed.toFixed(1)} m/s`;
-      if (temperature) temperature.textContent = `${a.temp.toFixed(1)}°C`;
-      if (heartRate) heartRate.textContent = `${Math.round(a.hr)} bpm`;
-    });
-  }
-
-  function updateAllMarkers() {
-    if (map) updateMarkerPositions(map, 'animalMarkers');
-    if (mapFull) updateMarkerPositions(mapFull, 'animalMarkersFull');
-    if (mapFullscreen) updateMarkerPositions(mapFullscreen, 'animalMarkersFullscreen');
-  }
 
   // ---------- SELECT ANIMAL ----------
   function selectAnimal(id) {
@@ -502,12 +461,11 @@
         const target = document.getElementById('page-' + page);
         if (target) target.classList.add('active');
 
-        if (page === 'dashboard' && map) setTimeout(() => { map.invalidateSize(); updateMarkerPositions(map, 'animalMarkers'); }, 100);
+        if (page === 'dashboard' && map) setTimeout(() => map.invalidateSize(), 100);
         if (page === 'map') {
           if (mapFull) setTimeout(() => {
             mapFull.invalidateSize();
             if (!centerOnLatestGps(mapFull)) fitAllAnimals(mapFull);
-            updateMarkerPositions(mapFull, 'animalMarkersFull');
           }, 100);
           else setTimeout(initFullMap, 100);
         }
@@ -565,7 +523,8 @@
     tbody.innerHTML = filtered.map(a => `
       <tr data-id="${a.id}">
         <td><strong style="color:#4ade80;">${a.id}</strong></td>
-        <td>${a.species}</td><td>${a.name}</td><td>${zoneNames[a.zoneId] || '—'}</td>
+        <td><span class="animal-table-species"><span aria-hidden="true">${animalIconMarkup(a.species, 'species-icon')}</span>${a.species}</span></td>
+        <td>${zoneNames[a.zoneId] || '—'}</td>
         <td><span class="status-pill ${a.health.toLowerCase()}"><span class="dot"></span>${a.health}</span></td>
         <td>${a.behavior.replace('_', ' ')}</td>
         <td>${a.temp.toFixed(1)}°C</td><td>${Math.round(a.hr)} bpm</td>
@@ -759,20 +718,31 @@
     if (!container) return;
     container.innerHTML = tasks.map(t => `
       <div class="task-card ${t.done ? 'done' : ''}" data-task-id="${t.id}">
-        <div class="task-checkbox ${t.done ? 'done' : ''}" data-toggle="${t.id}">${t.done ? '<i class="fas fa-check" style="font-size:0.7rem;"></i>' : ''}</div>
+        <button type="button" class="task-checkbox ${t.done ? 'done' : ''}" data-toggle="${t.id}" aria-label="${t.done ? 'Reopen' : 'Complete'} ${t.title}">${t.done ? '<i class="fas fa-check" aria-hidden="true"></i>' : ''}</button>
         <div class="task-info"><div class="task-title">${t.title}</div><div class="task-meta">${t.zone} · ${t.meta}</div></div>
         <span class="task-priority ${t.priority}">${t.priority.toUpperCase()}</span>
       </div>
     `).join('');
     container.querySelectorAll('[data-toggle]').forEach(el => {
-      el.addEventListener('click', (e) => {
+      el.addEventListener('click', async (e) => {
         e.stopPropagation();
         const id = parseInt(el.dataset.toggle);
         const task = tasks.find(t => t.id === id);
-        if (task) {
-          task.done = !task.done;
-          renderTasks();
-          showToast(task.done ? `Completed: ${task.title}` : `Reopened: ${task.title}`, 'success');
+        if (task && !el.disabled) {
+          el.disabled = true;
+          try {
+            const result = await requestApi(`/api/tasks/${encodeURIComponent(id)}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ done: !task.done }),
+            });
+            Object.assign(task, result);
+            renderTasks();
+            showToast(task.done ? `Completed: ${task.title}` : `Reopened: ${task.title}`, 'success');
+          } catch (error) {
+            console.error('Task update failed:', error);
+            showToast(error.message || 'Unable to update the task.', 'warning');
+            el.disabled = false;
+          }
         }
       });
     });
@@ -844,8 +814,10 @@
   // ---------- SPECIES ----------
   function renderSpeciesList() {
     const counts = {};
-    animals.forEach(a => counts[a.species] = (counts[a.species] || 0) + 1);
-    const allSpecies = ['Punjab Urial', 'Markhor', 'Snow Leopard', 'Himalayan Brown Bear', 'Sindh Ibex', 'Chinkara', 'Tiger', 'Lion'];
+    mobileTrackers.forEach((tracker) => {
+      counts[tracker.species] = 1;
+    });
+    const allSpecies = mobileTrackers.map((tracker) => tracker.species);
     document.getElementById('speciesList').innerHTML = allSpecies.map(sp => `
       <div class="species-item" data-species="${sp}">
         <span class="sprite-mini" role="img" aria-label="${sp}">${animalIconMarkup(sp, 'species-icon')}</span>
@@ -855,6 +827,7 @@
     document.querySelectorAll('.species-item').forEach(item => {
       item.addEventListener('click', () => {
         const sp = item.dataset.species;
+        if (focusMobileSpecies(sp)) return;
         const animalsNav = document.querySelector('.nav-item[data-page="animals"]');
         if (animalsNav) animalsNav.click();
         setTimeout(() => {
@@ -995,7 +968,6 @@
 
       const configuredIds = new Set([
         ...(WIS_INITIAL_STATE.mobileTrackers || []).map((tracker) => tracker.deviceId),
-        'MOBILE-GPS',
       ]);
       const nextFixChanges = [];
       mobileTrackers = result.items.map((tracker) => {
@@ -1041,7 +1013,7 @@
     } catch (error) {
       if (!mobileGpsRefreshErrorShown) {
         console.error('Mobile GPS feeds refresh failed:', error);
-        showToast('Unable to load phone GPS feeds.', 'warning');
+        showToast('Unable to load live animal GPS feeds.', 'warning');
         mobileGpsRefreshErrorShown = true;
       }
       mobileGpsRefreshDelay = Math.min(mobileGpsRefreshDelay * 2, 30_000);
@@ -1090,26 +1062,95 @@
       });
 
       if (addedAnimal) {
-        if (map) renderAnimalMarkers('animalMarkers', map);
-        if (mapFull) renderAnimalMarkers('animalMarkersFull', mapFull);
-        if (mapFullscreen) renderAnimalMarkers('animalMarkersFullscreen', mapFullscreen);
         renderSpeciesList();
-        renderAnimalsTable('all');
         renderZoneGrid();
       }
-      updateAllMarkers();
+      if (document.getElementById('page-animals')?.classList.contains('active')) {
+        const activeFilter = document.querySelector('.filter-btn[data-filter].active');
+        renderAnimalsTable(activeFilter ? activeFilter.dataset.filter : 'all');
+      }
+      if (document.getElementById('page-dashboard')?.classList.contains('active')) renderRecentActivity();
+      updateAnimalCounters();
       updateLivePanel();
       animalRefreshErrorShown = false;
       animalRefreshDelay = 2000;
     } catch (error) {
       if (!animalRefreshErrorShown) {
         console.error('Animal telemetry refresh failed:', error);
-        showToast('Could not refresh simulated animal positions.', 'warning');
+        showToast('Could not refresh animal telemetry.', 'warning');
         animalRefreshErrorShown = true;
       }
       animalRefreshDelay = Math.min(animalRefreshDelay * 2, 30_000);
     }
     window.setTimeout(refreshAnimalData, animalRefreshDelay);
+  }
+
+  async function refreshOperationalData() {
+    try {
+      const [alertResult, taskResult, deviceResult, userResult, zoneResult] = await Promise.all([
+        requestApi('/api/alerts'),
+        requestApi('/api/tasks'),
+        requestApi('/api/devices'),
+        requestApi('/api/users'),
+        requestApi('/api/zones'),
+      ]);
+      if (![alertResult, taskResult, deviceResult, userResult, zoneResult]
+        .every((result) => result && Array.isArray(result.items))) {
+        throw new Error('Backend response is missing an items list');
+      }
+
+      if (JSON.stringify(incidents) !== JSON.stringify(alertResult.items)) {
+        incidents = alertResult.items;
+        renderIncidentsTable();
+        renderRecentIncidents();
+      }
+      if (JSON.stringify(tasks) !== JSON.stringify(taskResult.items)) {
+        tasks = taskResult.items;
+        renderTasks();
+      }
+      if (JSON.stringify(devices) !== JSON.stringify(deviceResult.items)) {
+        devices = deviceResult.items;
+        renderDevicesTable();
+      }
+      if (JSON.stringify(users) !== JSON.stringify(userResult.items)) {
+        users = userResult.items;
+        renderUsersTable();
+      }
+
+      const nextZones = zoneResult.items.map((zone) => ({
+        ...zone,
+        center: [zone.center.lat, zone.center.lng],
+      }));
+      if (JSON.stringify(ZONES) !== JSON.stringify(nextZones)) {
+        ZONES = nextZones;
+        updateZoneSelects();
+        renderZoneGrid();
+      }
+
+      operationalRefreshErrorShown = false;
+      operationalRefreshDelay = 5000;
+    } catch (error) {
+      if (!operationalRefreshErrorShown) {
+        console.error('Live dashboard data refresh failed:', error);
+        showToast('Could not refresh live dashboard data.', 'warning');
+        operationalRefreshErrorShown = true;
+      }
+      operationalRefreshDelay = Math.min(operationalRefreshDelay * 2, 30_000);
+    }
+    window.setTimeout(refreshOperationalData, operationalRefreshDelay);
+  }
+
+  function updateAnimalCounters() {
+    const counters = {
+      dashboardTotal: animals.length,
+      dashboardHealthy: animals.filter((animal) => animal.health === 'HEALTHY').length,
+      dashboardWarning: animals.filter((animal) => animal.health === 'WARNING').length,
+      dashboardCritical: animals.filter((animal) => animal.health === 'CRITICAL').length,
+    };
+    Object.entries(counters).forEach(([id, value]) => {
+      const element = document.getElementById(id);
+      if (element) element.textContent = value;
+    });
   }
 
   function updateLivePanel() {
@@ -1340,7 +1381,7 @@
     document.getElementById('addZoneBtn').classList.remove('active');
   });
 
-  document.getElementById('submitZone').addEventListener('click', () => {
+  document.getElementById('submitZone').addEventListener('click', async (event) => {
     const name = document.getElementById('zoneName').value.trim();
     if (!name) { showToast('Enter a zone name', 'warning'); return; }
     const north = parseFloat(document.getElementById('zoneNorth').value);
@@ -1348,15 +1389,35 @@
     const east = parseFloat(document.getElementById('zoneEast').value);
     const west = parseFloat(document.getElementById('zoneWest').value);
     const color = document.getElementById('zoneColor').value;
-    const newZone = { id: 'zone' + (ZONES.length + 1), name, color, center: [(north + south) / 2, (east + west) / 2], bounds: [[south, west], [north, east]] };
-    ZONES.push(newZone);
-    if (map) addZoneRectangles(map);
-    if (mapFull) addZoneRectangles(mapFull);
-    renderZoneGrid();
-    updateZoneSelects();
-    closeModal('zoneModal');
-    document.getElementById('zoneName').value = '';
-    showToast(`Zone "${name}" added`, 'success');
+    if (![north, south, east, west].every(Number.isFinite) || north <= south || east <= west) {
+      showToast('Enter valid habitat bounds with north/east greater than south/west.', 'warning');
+      return;
+    }
+
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const zone = await requestApi('/api/zones', {
+        method: 'POST',
+        body: JSON.stringify({
+          name,
+          color,
+          center: { lat: (north + south) / 2, lng: (east + west) / 2 },
+          bounds: [[south, west], [north, east]],
+        }),
+      });
+      ZONES.push({ ...zone, center: [zone.center.lat, zone.center.lng] });
+      renderZoneGrid();
+      updateZoneSelects();
+      closeModal('zoneModal');
+      document.getElementById('zoneName').value = '';
+      showToast(`Habitat "${name}" added`, 'success');
+    } catch (error) {
+      console.error('Habitat creation failed:', error);
+      showToast(error.message || 'Unable to add the habitat.', 'warning');
+    } finally {
+      button.disabled = false;
+    }
   });
 
   function updateZoneSelects() {
@@ -1365,6 +1426,8 @@
       if (!sel) return;
       sel.innerHTML = ZONES.map(z => `<option value="${z.id}">${z.name}</option>`).join('');
     });
+    const taskZone = document.getElementById('taskZone');
+    if (taskZone) taskZone.innerHTML = ZONES.map(zone => `<option value="${zone.name}">${zone.name}</option>`).join('');
   }
 
   // ---------- PATROL ----------
@@ -1432,34 +1495,46 @@
 
   // ---------- ADD ANIMAL ----------
   document.getElementById('addAnimalBtn2').addEventListener('click', () => { updateZoneSelects(); openModal('addAnimalModal'); });
-  document.getElementById('submitAddAnimal').addEventListener('click', () => {
+  document.getElementById('submitAddAnimal').addEventListener('click', async (event) => {
     const species = document.getElementById('newSpecies').value;
-    const name = document.getElementById('newName').value.trim() || 'Unnamed';
-    const breed = document.getElementById('newBreed').value.trim() || 'Unknown';
+    const breed = document.getElementById('newBreed').value.trim();
     const gender = document.getElementById('newGender').value;
-    const age = parseInt(document.getElementById('newAge').value) || 3;
-    const weight = parseInt(document.getElementById('newWeight').value) || 400;
+    const age = Number(document.getElementById('newAge').value);
+    const weight = Number(document.getElementById('newWeight').value);
     const zoneId = document.getElementById('newZone').value;
-    const prefix = species.toUpperCase().slice(0, 4);
-    let counter = 1;
-    while (animals.find(a => a.id === `${prefix}-${String(counter).padStart(3, '0')}`)) counter++;
-    const newId = `${prefix}-${String(counter).padStart(3, '0')}`;
-    const zone = ZONES.find(z => z.id === zoneId);
-    if (!zone) return;
-    const lat = zone.center[0] + (Math.random() - 0.5) * 0.005;
-    const lng = zone.center[1] + (Math.random() - 0.5) * 0.005;
-    animals.push({ id: newId, species, name, breed, gender, age, weight, zoneId, lat, lng, behavior: 'GRAZING', health: 'HEALTHY', temp: 38.4, hr: 74, speed: 1.2, targetLat: lat, targetLng: lng });
-    animalTrails[newId] = [{ lat, lng, time: Date.now() }];
-    closeModal('addAnimalModal');
-    document.getElementById('addAnimalForm').reset();
-    if (map) renderAnimalMarkers('animalMarkers', map);
-    if (mapFull) renderAnimalMarkers('animalMarkersFull', mapFull);
-    if (mapFullscreen) renderAnimalMarkers('animalMarkersFullscreen', mapFullscreen);
-    renderSpeciesList();
-    renderAnimalsTable();
-    renderZoneGrid();
-    selectAnimal(newId);
-    showToast(`Added ${newId}`, 'success');
+    if (!breed || !zoneId || !Number.isInteger(age) || age < 1 || !Number.isFinite(weight) || weight <= 0) {
+      showToast('Enter a type, valid age and weight, and select a habitat.', 'warning');
+      return;
+    }
+
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const animal = await requestApi('/api/animals', {
+        method: 'POST',
+        body: JSON.stringify({ species, name: species, breed, gender, age, weight, zoneId }),
+      });
+      animals.push(animal);
+      animalTrails[animal.id] = [{
+        lat: animal.lat,
+        lng: animal.lng,
+        time: Date.now(),
+        activity: animal.behavior,
+      }];
+      closeModal('addAnimalModal');
+      document.getElementById('addAnimalForm').reset();
+      renderSpeciesList();
+      renderAnimalsTable();
+      renderZoneGrid();
+      selectAnimal(animal.id);
+      updateAnimalCounters();
+      showToast(`Added ${animal.species}`, 'success');
+    } catch (error) {
+      console.error('Animal creation failed:', error);
+      showToast(error.message || 'Unable to add the animal.', 'warning');
+    } finally {
+      button.disabled = false;
+    }
   });
 
   // ---------- INCIDENT ----------
@@ -1500,18 +1575,34 @@
   });
 
   // ---------- ADD TASK ----------
-  document.getElementById('addTaskBtn').addEventListener('click', () => openModal('taskModal'));
-  document.getElementById('submitTask').addEventListener('click', () => {
+  document.getElementById('addTaskBtn').addEventListener('click', () => {
+    updateZoneSelects();
+    openModal('taskModal');
+  });
+  document.getElementById('submitTask').addEventListener('click', async (event) => {
     const title = document.getElementById('taskTitle').value.trim();
     if (!title) { showToast('Enter a task title', 'warning'); return; }
     const zone = document.getElementById('taskZone').value;
     const priority = document.getElementById('taskPriority').value;
     const due = document.getElementById('taskDue').value.trim() || 'Today';
-    tasks.push({ id: tasks.length + 1, title, zone, priority, meta: `${zone} · Due ${due}`, done: false });
-    closeModal('taskModal');
-    document.getElementById('taskForm').reset();
-    renderTasks();
-    showToast(`Task added`, 'success');
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const task = await requestApi('/api/tasks', {
+        method: 'POST',
+        body: JSON.stringify({ title, zone, priority, due }),
+      });
+      tasks.push(task);
+      closeModal('taskModal');
+      document.getElementById('taskForm').reset();
+      renderTasks();
+      showToast('Task added', 'success');
+    } catch (error) {
+      console.error('Task creation failed:', error);
+      showToast(error.message || 'Unable to add the task.', 'warning');
+    } finally {
+      button.disabled = false;
+    }
   });
 
   // ---------- ADD DEVICE ----------
@@ -1520,30 +1611,56 @@
     sel.innerHTML = animals.map(a => `<option value="${a.id}">${a.id}</option>`).join('');
     openModal('deviceModal');
   });
-  document.getElementById('submitDevice').addEventListener('click', () => {
+  document.getElementById('submitDevice').addEventListener('click', async (event) => {
     const id = document.getElementById('devId').value.trim();
     if (!id) { showToast('Enter device ID', 'warning'); return; }
     const type = document.getElementById('devType').value;
     const animal = document.getElementById('devAnimal').value;
-    devices.push({ id, animal, type, battery: 100, signal: 'Good', status: 'Online', lastSeen: 'just now' });
-    closeModal('deviceModal');
-    document.getElementById('deviceForm').reset();
-    renderDevicesTable();
-    showToast(`Device ${id} added`, 'success');
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const device = await requestApi('/api/devices', {
+        method: 'POST',
+        body: JSON.stringify({ id, animal: animal || null, type }),
+      });
+      devices.push(device);
+      closeModal('deviceModal');
+      document.getElementById('deviceForm').reset();
+      renderDevicesTable();
+      showToast(`Device ${id} added`, 'success');
+    } catch (error) {
+      console.error('Device creation failed:', error);
+      showToast(error.message || 'Unable to add the device.', 'warning');
+    } finally {
+      button.disabled = false;
+    }
   });
 
   // ---------- ADD USER ----------
   document.getElementById('addUserBtn').addEventListener('click', () => openModal('userModal'));
-  document.getElementById('submitUser').addEventListener('click', () => {
+  document.getElementById('submitUser').addEventListener('click', async (event) => {
     const name = document.getElementById('newUserName').value.trim();
     const email = document.getElementById('newUserEmail').value.trim();
     const role = document.getElementById('newUserRole').value;
     if (!name || !email) { showToast('Fill in all fields', 'warning'); return; }
-    users.push({ id: users.length + 1, name, email, role, status: 'Active', lastLogin: 'never' });
-    closeModal('userModal');
-    document.getElementById('userForm').reset();
-    renderUsersTable();
-    showToast(`User ${name} added`, 'success');
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const user = await requestApi('/api/users', {
+        method: 'POST',
+        body: JSON.stringify({ name, email, role }),
+      });
+      users.push(user);
+      closeModal('userModal');
+      document.getElementById('userForm').reset();
+      renderUsersTable();
+      showToast(`User ${name} added`, 'success');
+    } catch (error) {
+      console.error('User creation failed:', error);
+      showToast(error.message || 'Unable to add the user.', 'warning');
+    } finally {
+      button.disabled = false;
+    }
   });
 
   // ---------- RESPOND ----------
@@ -1683,8 +1800,6 @@
     animals.forEach(a => {
       animalTrails[a.id] = [{ lat: a.lat, lng: a.lng, time: Date.now(), activity: a.behavior }];
     });
-    if (map) renderAnimalMarkers('animalMarkers', map);
-    if (mapFull) renderAnimalMarkers('animalMarkersFull', mapFull);
     renderSpeciesList(); renderAnimalsTable(); renderZoneGrid();
     selectAnimal('MARK-001');
     showToast('Simulation reset', 'success');
@@ -1797,31 +1912,24 @@
   function initDashboardMap() {
     map = initLeafletMap('map', { zoom: 14 });
     if (!map) return;
-    addZoneRectangles(map);
-    map.on('move zoom moveend zoomend', () => updateMarkerPositions(map, 'animalMarkers'));
-    renderAnimalMarkers('animalMarkers', map);
     updateMobileGpsMarker(map);
     setTimeout(() => {
       if (!centerOnLatestGps(map)) fitAllAnimals(map);
     }, 500);
     document.getElementById('zoomIn').addEventListener('click', () => map.zoomIn());
     document.getElementById('zoomOut').addEventListener('click', () => map.zoomOut());
-    document.getElementById('resetView').addEventListener('click', () => { fitAllAnimals(map); showToast('Fitted to all animals', 'info'); });
+    document.getElementById('resetView').addEventListener('click', () => { fitAllAnimals(map); showToast('Fitted to available GPS fixes', 'info'); });
     document.getElementById('fullscreenBtn').addEventListener('click', () => openFullscreenMap());
-    setTimeout(() => { map.invalidateSize(); updateMarkerPositions(map, 'animalMarkers'); }, 200);
+    setTimeout(() => map.invalidateSize(), 200);
   }
 
   function initFullMap() {
     mapFull = initLeafletMap('mapFull', { zoom: 14 });
     if (!mapFull) return;
-    addZoneRectangles(mapFull);
-    mapFull.on('move zoom moveend zoomend', () => updateMarkerPositions(mapFull, 'animalMarkersFull'));
-    renderAnimalMarkers('animalMarkersFull', mapFull);
     updateMobileGpsMarker(mapFull);
     setTimeout(() => {
       mapFull.invalidateSize();
       if (!centerOnLatestGps(mapFull)) fitAllAnimals(mapFull);
-      updateMarkerPositions(mapFull, 'animalMarkersFull');
     }, 200);
     document.getElementById('zoomInFull').addEventListener('click', () => mapFull.zoomIn());
     document.getElementById('zoomOutFull').addEventListener('click', () => mapFull.zoomOut());
@@ -1848,9 +1956,6 @@
       if (!mapFullscreen) {
         mapFullscreen = initLeafletMap('mapFullscreen', { zoom: 14 });
         if (mapFullscreen) {
-          addZoneRectangles(mapFullscreen);
-          mapFullscreen.on('move zoom moveend zoomend', () => updateMarkerPositions(mapFullscreen, 'animalMarkersFullscreen'));
-          renderAnimalMarkers('animalMarkersFullscreen', mapFullscreen);
           updateMobileGpsMarker(mapFullscreen);
           setTimeout(() => {
             mapFullscreen.invalidateSize();

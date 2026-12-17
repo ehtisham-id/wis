@@ -15,4 +15,11 @@ async function create(req, res) {
   });
 }
 
-module.exports = { create, getLatest, getTrackedAnimals };
+async function createForDevice(req, res) {
+  res.status(200).json({
+    accepted: true,
+    location: await locationService.save({ ...req.body, deviceId: req.params.deviceId }),
+  });
+}
+
+module.exports = { create, createForDevice, getLatest, getTrackedAnimals };

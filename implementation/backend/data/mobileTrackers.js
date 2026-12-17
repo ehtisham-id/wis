@@ -6,8 +6,10 @@ const mobileTrackers = [
     species: 'Dog',
     icon: 'fa-dog',
     color: '#38bdf8',
-    homeLocation: { latitude: 33.7468, longitude: 73.1365 },
-    homeLocationName: 'QAU',
+    health: 'HEALTHY',
+    temperature: 38.7,
+    heartRate: 88,
+    healthDataIsSample: true,
   },
   {
     deviceId: 'CAT-001',
@@ -16,8 +18,10 @@ const mobileTrackers = [
     species: 'Cat',
     icon: 'fa-cat',
     color: '#fbbf24',
-    homeLocation: { latitude: 33.7480, longitude: 73.1382 },
-    homeLocationName: 'QAU',
+    health: 'HEALTHY',
+    temperature: 38.5,
+    heartRate: 150,
+    healthDataIsSample: true,
   },
   {
     deviceId: 'COW-001',
@@ -26,8 +30,10 @@ const mobileTrackers = [
     species: 'Cow',
     icon: 'fa-cow',
     color: '#a78bfa',
-    homeLocation: { latitude: 33.7490, longitude: 73.1368 },
-    homeLocationName: 'QAU',
+    health: 'HEALTHY',
+    temperature: 38.6,
+    heartRate: 65,
+    healthDataIsSample: true,
   },
 ];
 

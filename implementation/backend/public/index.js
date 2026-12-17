@@ -50,7 +50,7 @@
     }
     const statusText = document.querySelector('.sim-card p');
     if (statusText) {
-      statusText.textContent = `${running ? 'Wildlife movement is demo-simulated' : 'Wildlife simulation is paused'}. Dog, cat, and cow map points use received phone GPS fixes only.`;
+      statusText.textContent = `${running ? 'Wildlife movement is demo-simulated' : 'Wildlife simulation is paused'}. Dog, cat, and cow map points use received GPS fixes only.`;
     }
   }
 

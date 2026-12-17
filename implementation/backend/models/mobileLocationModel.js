@@ -1,10 +1,9 @@
 const documentDb = require('../data/documentDb');
-
-const legacyLocationId = 'MOBILE-GPS';
+const mobileTrackers = require('../data/mobileTrackers');
 const locations = new Map();
 
 async function save(attributes) {
-  const deviceId = attributes.deviceId || legacyLocationId;
+  const deviceId = attributes.deviceId;
   const location = {
     ...attributes,
     deviceId,
@@ -27,7 +26,7 @@ async function findByDeviceId(deviceId) {
 
 async function findLatest() {
   const records = await Promise.all(
-    [...locations.keys(), legacyLocationId].filter((id, index, ids) => ids.indexOf(id) === index)
+    [...new Set([...mobileTrackers.map((tracker) => tracker.deviceId), ...locations.keys()])]
       .map(findByDeviceId),
   );
   return records

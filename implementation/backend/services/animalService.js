@@ -84,7 +84,7 @@ function getHistory(id, query) {
 
 async function create(body) {
   const species = requiredString(body, 'species');
-  const name = requiredString(body, 'name');
+  const name = body.name === undefined ? species : requiredString(body, 'name');
   const breed = requiredString(body, 'breed');
   const gender = assertOneOf(body.gender, genders, 'gender');
   const age = requiredNumber(body, 'age');
