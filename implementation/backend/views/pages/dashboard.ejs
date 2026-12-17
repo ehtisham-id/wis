@@ -14,16 +14,18 @@
             <button class="map-btn" id="fullscreenBtn" title="Fullscreen"><i class="fas fa-expand"></i></button>
           </div>
           <div class="mobile-gps-status" aria-live="polite">
-            <span class="mobile-gps-status-icon"><i class="fas fa-location-dot" aria-hidden="true"></i></span>
-            <span class="mobile-gps-status-copy"><strong>Phone GPS</strong><span data-mobile-gps-coordinates>Waiting for first location</span><small data-mobile-gps-meta>No phone GPS fix received yet</small></span>
-            <button type="button" class="mobile-gps-focus" data-focus-mobile-gps="dashboard">Locate</button>
+            <span class="mobile-gps-status-icon"><i class="fas fa-mobile-screen-button" aria-hidden="true"></i></span>
+            <span class="mobile-gps-status-copy"><strong>Phone GPS</strong><span id="mobileGpsMapSummary">Waiting for 3 device feeds</span><small>Dog · Cat · Cow</small></span>
+            <button type="button" class="mobile-gps-focus" data-open-trackers>View</button>
           </div>
           <div class="map-legend">
             <div class="legend-title">Animal health</div>
             <div class="map-legend-item"><span class="legend-dot healthy"></span> Healthy</div>
             <div class="map-legend-item"><span class="legend-dot warning"></span> Warning</div>
             <div class="map-legend-item"><span class="legend-dot critical"></span> Critical</div>
-            <div class="map-legend-item"><span class="legend-dot mobile-gps"></span> Mobile GPS</div>
+            <div class="map-legend-item"><span class="legend-dot tracker-dog"></span> Dog GPS</div>
+            <div class="map-legend-item"><span class="legend-dot tracker-cat"></span> Cat GPS</div>
+            <div class="map-legend-item"><span class="legend-dot tracker-cow"></span> Cow GPS</div>
             <div class="map-icon-credit">Animal icon artwork: <a href="https://github.com/jdecked/twemoji" target="_blank" rel="noreferrer">Twemoji · CC BY 4.0</a></div>
           </div>
         </div>
@@ -108,10 +110,10 @@
         <div class="bottom-row">
           <div class="card">
             <div class="card-header">
-              <div class="card-title"><i class="fas fa-layer-group"></i> Zone Overview</div>
-              <span class="zone-overview-summary" id="zoneOverviewSummary">Loading habitats</span>
+              <div class="card-title"><i class="fas fa-triangle-exclamation"></i> Recent Incidents</div>
+              <button type="button" class="card-action" id="viewAllIncidents">View all</button>
             </div>
-            <div class="zone-grid" id="zoneGrid"></div>
+            <div class="incident-preview-list" id="recentIncidentList"></div>
           </div>
           <div class="card">
             <div class="card-header"><div class="card-title"><i class="fas fa-clock"></i> Recent Activity</div><span class="card-action" id="viewAllActivity">View All</span></div>
@@ -120,6 +122,10 @@
           <div class="card">
             <div class="card-header"><div class="card-title"><i class="fas fa-chart-line"></i> Activity (24h)</div></div>
             <div class="chart-wrap"><canvas id="activityChart"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title"><i class="fas fa-route"></i> GPS movement · live</div><span class="zone-overview-summary">Meters per fix</span></div>
+            <div class="chart-wrap"><canvas id="mobileMovementChart"></canvas></div>
           </div>
         </div>
       </div>

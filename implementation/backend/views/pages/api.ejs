@@ -71,22 +71,25 @@
         </div>
 
         <div class="card">
-          <div class="card-header"><div class="card-title"><i class="fas fa-location-dot"></i> Mobile GPS Location</div></div>
-          <p style="font-size:0.78rem; color:#94a3b8; margin-bottom:0.7rem;">POST a coordinate fix to <code>/api/location</code>. Latitude and longitude are required; accuracy and an ISO 8601 timestamp are optional. The endpoint keeps the latest fix for this mobile feed.</p>
+          <div class="card-header"><div class="card-title"><i class="fas fa-location-dot"></i> Phone GPS animal feeds</div></div>
+          <p style="font-size:0.78rem; color:#94a3b8; margin-bottom:0.7rem;">Each phone must send its assigned deviceId so fixes update the correct animal. The current profiles are DOG-001, CAT-001, and COW-001. GPS provides location and accuracy only; it does not provide health readings.</p>
           <div class="response-panel" style="max-height:none;">
             <pre>{
+  "deviceId": "DOG-001",
   "latitude": 37.421998,
   "longitude": -122.084,
   "accuracy": 12.5,
   "timestamp": "2026-12-16T23:30:00Z"
 }</pre>
           </div>
+          <p style="font-size:0.72rem; color:#94a3b8; margin-top:0.7rem;">Use CAT-001 in the cat app and COW-001 in the cow app. The older request without deviceId remains in the legacy /api/location slot and is not assigned to one of these animals.</p>
         </div>
 
         <div class="card">
           <div class="card-header"><div class="card-title"><i class="fas fa-code"></i> Available Endpoints</div></div>
           <div class="endpoint-row" data-endpoint="/api/animals"><span class="method-badge get">GET</span><span class="endpoint-path">/api/animals</span><span class="endpoint-desc">List all monitored animals</span></div>
-          <div class="endpoint-row"><span class="method-badge post">POST</span><span class="endpoint-path">/api/location</span><span class="endpoint-desc">Receive and save the latest mobile GPS fix</span></div>
+          <div class="endpoint-row"><span class="method-badge get">GET</span><span class="endpoint-path">/api/locations</span><span class="endpoint-desc">Read the Dog, Cat, and Cow GPS profiles and latest fixes</span></div>
+          <div class="endpoint-row"><span class="method-badge post">POST</span><span class="endpoint-path">/api/location</span><span class="endpoint-desc">Receive a fix with deviceId: DOG-001, CAT-001, or COW-001</span></div>
           <div class="endpoint-row"><span class="method-badge get">GET</span><span class="endpoint-path">/api/location</span><span class="endpoint-desc">Read the latest mobile GPS fix</span></div>
           <div class="endpoint-row" data-endpoint="/api/animals/:id"><span class="method-badge get">GET</span><span class="endpoint-path">/api/animals/:id</span><span class="endpoint-desc">Detailed animal information</span></div>
           <div class="endpoint-row" data-endpoint="/api/animals/:id/history"><span class="method-badge get">GET</span><span class="endpoint-path">/api/animals/:id/history</span><span class="endpoint-desc">Movement & activity history</span></div>

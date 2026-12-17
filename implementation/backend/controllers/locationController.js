@@ -4,6 +4,10 @@ async function getLatest(req, res) {
   res.json({ location: await locationService.findLatest() });
 }
 
+async function getTrackedAnimals(req, res) {
+  res.json(await locationService.findTrackedAnimals());
+}
+
 async function create(req, res) {
   res.status(200).json({
     accepted: true,
@@ -11,4 +15,4 @@ async function create(req, res) {
   });
 }
 
-module.exports = { create, getLatest };
+module.exports = { create, getLatest, getTrackedAnimals };

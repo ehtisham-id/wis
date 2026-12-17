@@ -7,6 +7,7 @@ const taskModel = require('../models/taskModel');
 const userModel = require('../models/userModel');
 const zoneModel = require('../models/zoneModel');
 const analyticsService = require('../services/analyticsService');
+const locationService = require('../services/locationService');
 const simulationRuntime = require('../services/simulationRuntime');
 
 function getInitialState() {
@@ -25,6 +26,7 @@ function getInitialState() {
     })),
     users: userModel.findAll(),
     analytics: analyticsService.getAnalytics(),
+    mobileTrackers: locationService.getTrackerProfiles(),
     simulation: simulationRuntime.getStatus(),
   };
 }

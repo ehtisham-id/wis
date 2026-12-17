@@ -21,6 +21,7 @@ router.use((req, res, next) => {
 });
 
 router.get('/health', asyncHandler(healthController.getStatus));
+router.get('/locations', asyncHandler(locationController.getTrackedAnimals));
 router.get('/location', asyncHandler(locationController.getLatest));
 router.post('/location', asyncHandler(locationController.create));
 router.get('/animals', asyncHandler(animalController.list));

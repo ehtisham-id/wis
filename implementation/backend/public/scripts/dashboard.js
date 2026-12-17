@@ -8,6 +8,7 @@
   let ZONES = WIS_INITIAL_STATE.zones || [];
   let zoneOverviewSignature = '';
   const INITIAL_ANIMALS = WIS_INITIAL_STATE.animals || [];
+  let mobileTrackers = WIS_INITIAL_STATE.mobileTrackers || [];
 
   let animals = JSON.parse(JSON.stringify(INITIAL_ANIMALS));
   const ANIMAL_ICONS = {
@@ -106,10 +107,11 @@
   let animalTrails = {};
   let animalRefreshErrorShown = false;
   let animalRefreshDelay = 2000;
-  let mobileGpsLocation = null;
   let mobileGpsRefreshErrorShown = false;
   let mobileGpsRefreshDelay = 2000;
   const mobileGpsMarkers = new WeakMap();
+  const previousTrackerFixes = new Map();
+  const gpsMovementHistory = [];
 
   animals.forEach(a => {
     animalTrails[a.id] = [{ lat: a.lat, lng: a.lng, time: Date.now(), activity: a.behavior }];
@@ -166,80 +168,142 @@
     m.fitBounds(bounds, { padding: [90, 90], maxZoom: 13 });
   }
 
+  function getTrackerStatus(tracker) {
+    if (!tracker.location) return 'waiting';
+    const lastSeen = Date.parse(tracker.location.receivedAt || tracker.location.timestamp);
+    return Number.isFinite(lastSeen) && Date.now() - lastSeen <= 15_000 ? 'online' : 'stale';
+  }
+
+  function formatTrackerTime(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return 'time unavailable';
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  function renderMobileTrackerCards() {
+    const container = document.getElementById('mobileTrackerCards');
+    if (container) {
+      container.innerHTML = mobileTrackers.map((tracker) => {
+        const status = getTrackerStatus(tracker);
+        const location = tracker.location;
+        const coordinates = location
+          ? `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}`
+          : 'Waiting for first GPS fix';
+        const metadata = location
+          ? `${Number.isFinite(location.accuracy) ? `±${location.accuracy.toFixed(1)} m accuracy` : 'Accuracy unavailable'} · ${formatTrackerTime(location.receivedAt || location.timestamp)}`
+          : 'No location received';
+        const speed = Number.isFinite(tracker.speedMps)
+          ? `Speed ${tracker.speedMps.toFixed(1)} m/s`
+          : 'Speed —';
+        return `
+          <article class="tracker-card" style="--tracker-color:${tracker.color}">
+            <div class="tracker-photo-wrap">
+              <img class="tracker-photo" src="${tracker.image}" alt="${tracker.imageAlt}" loading="lazy" referrerpolicy="no-referrer">
+              <span class="tracker-photo-fallback" hidden><i class="fas ${tracker.icon}" aria-hidden="true"></i></span>
+              <span class="tracker-status ${status}"><span></span>${status === 'online' ? 'Live' : status === 'stale' ? 'Stale' : 'Waiting'}</span>
+            </div>
+            <div class="tracker-card-body">
+              <div class="tracker-card-heading"><div><h4>${tracker.name}</h4><span>${tracker.species} · ${tracker.breed}</span></div><i class="fas ${tracker.icon} tracker-species-icon" aria-hidden="true"></i></div>
+              <div class="tracker-reading"><i class="fas fa-location-dot" aria-hidden="true"></i><span>${coordinates}</span></div>
+              <div class="tracker-reading tracker-reading-meta"><i class="fas fa-crosshairs" aria-hidden="true"></i><span>${metadata}</span></div>
+              <div class="tracker-card-footer"><span class="tracker-speed">${speed}</span><button type="button" class="filter-btn" data-focus-tracker="${tracker.deviceId}" ${location ? '' : 'disabled'}><i class="fas fa-map-marker-alt" aria-hidden="true"></i> Locate</button></div>
+            </div>
+          </article>`;
+      }).join('');
+    }
+
+    const liveCount = mobileTrackers.filter((tracker) => getTrackerStatus(tracker) === 'online').length;
+    const staleCount = mobileTrackers.filter((tracker) => getTrackerStatus(tracker) === 'stale').length;
+    const waitingCount = mobileTrackers.length - liveCount - staleCount;
+    const summary = `${liveCount} live · ${staleCount} stale · ${waitingCount} waiting`;
+    document.querySelectorAll('#mobileGpsMapSummary, #mobileGpsFullMapSummary').forEach((element) => {
+      element.textContent = summary;
+    });
+  }
+
   function updateMobileGpsMarker(m) {
     if (!m) return;
-    let marker = mobileGpsMarkers.get(m);
-    if (!mobileGpsLocation) {
-      if (marker) m.removeLayer(marker);
-      mobileGpsMarkers.delete(m);
-      return;
+    let markers = mobileGpsMarkers.get(m);
+    if (!markers) {
+      markers = new Map();
+      mobileGpsMarkers.set(m, markers);
     }
 
-    const position = [mobileGpsLocation.latitude, mobileGpsLocation.longitude];
-    if (!marker) {
-      marker = L.marker(position, {
-        alt: 'Mobile phone GPS location',
-        icon: L.divIcon({
-          className: 'mobile-gps-leaflet-icon',
-          html: '<div class="mobile-gps-marker"><span class="mobile-gps-marker-pin"><i class="fas fa-location-dot" aria-hidden="true"></i></span><span class="mobile-gps-marker-label">PHONE GPS</span></div>',
-          iconSize: [92, 60],
-          iconAnchor: [46, 56],
-          tooltipAnchor: [0, -52],
-        }),
-        riseOnHover: true,
-        title: 'Mobile phone GPS location',
-        zIndexOffset: 1000,
-      }).addTo(m);
-      marker.bindTooltip('', { direction: 'top', offset: [0, -8] });
-      mobileGpsMarkers.set(m, marker);
-    } else {
-      marker.setLatLng(position);
-    }
-
-    const accuracy = Number.isFinite(mobileGpsLocation.accuracy)
-      ? `±${mobileGpsLocation.accuracy.toFixed(1)} m`
-      : 'Accuracy unavailable';
-    marker.setTooltipContent(
-      `Phone GPS · ${mobileGpsLocation.latitude.toFixed(6)}, ${mobileGpsLocation.longitude.toFixed(6)} · ${accuracy}`,
-    );
-  }
-
-  function updateMobileGpsStatus() {
-    document.querySelectorAll('[data-mobile-gps-coordinates]').forEach((element) => {
-      element.textContent = mobileGpsLocation
-        ? `${mobileGpsLocation.latitude.toFixed(6)}, ${mobileGpsLocation.longitude.toFixed(6)}`
-        : 'Waiting for first location';
-    });
-    document.querySelectorAll('[data-mobile-gps-meta]').forEach((element) => {
-      if (!mobileGpsLocation) {
-        element.textContent = 'No phone GPS fix received yet';
-        return;
+    const activeIds = new Set();
+    mobileTrackers.forEach((tracker) => {
+      if (!tracker.location) return;
+      activeIds.add(tracker.deviceId);
+      const position = [tracker.location.latitude, tracker.location.longitude];
+      let marker = markers.get(tracker.deviceId);
+      if (!marker) {
+        const html = `<div class="mobile-gps-marker" style="--tracker-color:${tracker.color}"><span class="mobile-gps-marker-photo"><img src="${tracker.image}" alt=""><i class="fas ${tracker.icon}" aria-hidden="true" hidden></i></span><span class="mobile-gps-marker-label">${tracker.name} · ${tracker.species}</span></div>`;
+        marker = L.marker(position, {
+          alt: `${tracker.species} GPS location`,
+          icon: L.divIcon({
+            className: 'mobile-gps-leaflet-icon',
+            html,
+            iconSize: [110, 82],
+            iconAnchor: [55, 74],
+          }),
+          riseOnHover: true,
+          title: `${tracker.name} · ${tracker.deviceId}`,
+          zIndexOffset: 1000,
+        }).addTo(m);
+        marker.bindTooltip('', { direction: 'top', offset: [0, -8] });
+        markers.set(tracker.deviceId, marker);
+      } else {
+        marker.setLatLng(position);
       }
-      const accuracy = Number.isFinite(mobileGpsLocation.accuracy)
-        ? `±${mobileGpsLocation.accuracy.toFixed(1)} m accuracy`
+
+      const accuracy = Number.isFinite(tracker.location.accuracy)
+        ? `±${tracker.location.accuracy.toFixed(1)} m`
         : 'Accuracy unavailable';
-      const time = new Date(mobileGpsLocation.receivedAt || mobileGpsLocation.timestamp);
-      const received = Number.isNaN(time.getTime())
-        ? 'received just now'
-        : `received ${time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
-      element.textContent = `${accuracy} · ${received}`;
+      marker.setTooltipContent(
+        `${tracker.name} (${tracker.species}) · ${tracker.location.latitude.toFixed(6)}, ${tracker.location.longitude.toFixed(6)} · ${accuracy}`,
+      );
+    });
+
+    markers.forEach((marker, deviceId) => {
+      if (!activeIds.has(deviceId)) {
+        m.removeLayer(marker);
+        markers.delete(deviceId);
+      }
     });
   }
 
-  function focusMobileGps(targetMap, showNotice = true) {
-    if (!mobileGpsLocation) {
-      if (showNotice) showToast('Waiting for a mobile GPS location.', 'info');
+  function updateAllMobileGpsMarkers() {
+    updateMobileGpsMarker(map);
+    updateMobileGpsMarker(mapFull);
+    updateMobileGpsMarker(mapFullscreen);
+  }
+
+  function focusMobileTracker(deviceId) {
+    const tracker = mobileTrackers.find((entry) => entry.deviceId === deviceId);
+    if (!tracker || !tracker.location) {
+      showToast('Waiting for this phone to send a GPS fix.', 'info');
       return;
     }
+
+    const mapPage = document.getElementById('page-map');
+    if (mapPage && !mapPage.classList.contains('active')) {
+      document.querySelector('.nav-item[data-page="map"]')?.click();
+      window.setTimeout(() => focusMobileTrackerOnMap(tracker, mapFull), 250);
+      return;
+    }
+    const targetMap = mapPage?.classList.contains('active') ? mapFull : map;
+    focusMobileTrackerOnMap(tracker, targetMap);
+  }
+
+  function focusMobileTrackerOnMap(tracker, targetMap) {
     if (!targetMap) {
-      if (showNotice) showToast('The selected map is not ready yet.', 'warning');
+      showToast('The map is not ready yet.', 'warning');
       return;
     }
     targetMap.setView(
-      [mobileGpsLocation.latitude, mobileGpsLocation.longitude],
+      [tracker.location.latitude, tracker.location.longitude],
       Math.max(targetMap.getZoom(), 15),
     );
-    if (showNotice) showToast('Centered on your phone GPS location.', 'info');
+    showToast(`Centered on ${tracker.name}'s GPS location.`, 'info');
   }
 
   // ---------- MARKERS ----------
@@ -252,8 +316,15 @@
 
   document.addEventListener('error', (event) => {
     const image = event.target;
-    if (image instanceof HTMLImageElement && image.classList.contains('species-icon')) {
-      image.replaceWith(document.createTextNode(image.alt));
+    if (!(image instanceof HTMLImageElement)) return;
+    if (image.classList.contains('species-icon')) image.replaceWith(document.createTextNode(image.alt));
+    if (image.classList.contains('tracker-photo')) {
+      image.hidden = true;
+      image.nextElementSibling.hidden = false;
+    }
+    if (image.closest('.mobile-gps-marker-photo')) {
+      image.hidden = true;
+      image.nextElementSibling.hidden = false;
     }
   }, true);
 
@@ -332,12 +403,6 @@
     if (map) updateMarkerPositions(map, 'animalMarkers');
     if (mapFull) updateMarkerPositions(mapFull, 'animalMarkersFull');
     if (mapFullscreen) updateMarkerPositions(mapFullscreen, 'animalMarkersFullscreen');
-  }
-
-  function updateAllMobileGpsMarkers() {
-    updateMobileGpsMarker(map);
-    updateMobileGpsMarker(mapFull);
-    updateMobileGpsMarker(mapFullscreen);
   }
 
   // ---------- SELECT ANIMAL ----------
@@ -537,6 +602,42 @@
     });
   }
 
+  function renderRecentIncidents() {
+    const container = document.getElementById('recentIncidentList');
+    if (!container) return;
+    container.replaceChildren();
+    const recent = incidents.slice(0, 4);
+    if (!recent.length) {
+      const empty = document.createElement('div');
+      empty.className = 'incident-preview-empty';
+      empty.textContent = 'No incidents have been reported.';
+      container.appendChild(empty);
+      return;
+    }
+
+    recent.forEach((incident) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'incident-preview-item';
+      item.addEventListener('click', () => openIncidentDetail(incident.id));
+      const icon = document.createElement('span');
+      icon.className = 'incident-preview-icon';
+      icon.innerHTML = '<i class="fas fa-triangle-exclamation" aria-hidden="true"></i>';
+      const copy = document.createElement('span');
+      copy.className = 'incident-preview-copy';
+      const title = document.createElement('strong');
+      title.textContent = `${incident.id} · ${incident.type}`;
+      const details = document.createElement('span');
+      details.textContent = `${incident.animal || 'No animal'} · ${incident.zone || 'Location unavailable'} · ${incident.time || '—'}`;
+      copy.append(title, details);
+      const status = document.createElement('span');
+      status.className = `status-pill ${incident.status === 'Open' ? 'warning' : 'healthy'}`;
+      status.textContent = incident.status;
+      item.append(icon, copy, status);
+      container.appendChild(item);
+    });
+  }
+
   function renderDevicesTable() {
     const tbody = document.getElementById('devicesTableBody');
     if (!tbody) return;
@@ -599,29 +700,63 @@
     if (!inc) return;
     currentIncidentId = incId;
     document.getElementById('incDetailTitle').textContent = inc.id + ' — ' + inc.type;
-    document.getElementById('incDetailBody').innerHTML = `
-      <div style="margin-bottom:1rem;"><div style="font-size:0.72rem; color:#6b8598; text-transform:uppercase; font-weight:700; margin-bottom:0.3rem;">Status</div><span class="status-pill ${inc.status === 'Open' ? 'warning' : 'healthy'}"><span class="dot"></span>${inc.status}</span></div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.8rem; margin-bottom:1rem;">
-        <div><div class="form-label-sm">Type</div><div style="color:#e0e7ee; font-weight:600;">${inc.type}</div></div>
-        <div><div class="form-label-sm">Zone</div><div style="color:#e0e7ee; font-weight:600;">${inc.zone}</div></div>
-        <div><div class="form-label-sm">Animal</div><div style="color:#e0e7ee; font-weight:600;">${inc.animal}</div></div>
-        <div><div class="form-label-sm">Reported</div><div style="color:#e0e7ee; font-weight:600;">${inc.time}</div></div>
-      </div>
-      <div class="form-label-sm">Description</div>
-      <div style="background:#141f26; border:1px solid #1f333d; border-radius:10px; padding:0.8rem; color:#e0e7ee; font-size:0.82rem; line-height:1.5;">${inc.description}</div>
-    `;
+    const body = document.getElementById('incDetailBody');
+    body.replaceChildren();
+    const status = document.createElement('span');
+    status.className = `status-pill ${inc.status === 'Open' ? 'warning' : 'healthy'}`;
+    status.textContent = inc.status;
+    body.appendChild(status);
+
+    const details = document.createElement('div');
+    details.className = 'incident-detail-grid';
+    [
+      ['Type', inc.type],
+      ['Zone', inc.zone],
+      ['Animal', inc.animal || '—'],
+      ['Reported', inc.time],
+    ].forEach(([label, value]) => {
+      const field = document.createElement('div');
+      const fieldLabel = document.createElement('div');
+      fieldLabel.className = 'form-label-sm';
+      fieldLabel.textContent = label;
+      const fieldValue = document.createElement('div');
+      fieldValue.className = 'incident-detail-value';
+      fieldValue.textContent = value || '—';
+      field.append(fieldLabel, fieldValue);
+      details.appendChild(field);
+    });
+    body.appendChild(details);
+
+    const descriptionLabel = document.createElement('div');
+    descriptionLabel.className = 'form-label-sm';
+    descriptionLabel.textContent = 'Description';
+    const description = document.createElement('div');
+    description.className = 'incident-detail-description';
+    description.textContent = inc.description || 'No description provided.';
+    body.append(descriptionLabel, description);
     openModal('incidentDetailModal');
   }
 
-  document.getElementById('resolveIncidentBtn').addEventListener('click', () => {
+  document.getElementById('resolveIncidentBtn').addEventListener('click', async () => {
     if (!currentIncidentId) return;
     const inc = incidents.find(i => i.id === currentIncidentId);
-    if (inc) {
-      inc.status = 'Resolved';
-      inc.time = 'just now';
+    if (!inc || inc.status === 'Resolved') return;
+    const button = document.getElementById('resolveIncidentBtn');
+    button.disabled = true;
+    try {
+      const response = await fetch(`/api/incidents/${encodeURIComponent(currentIncidentId)}`, { method: 'PATCH' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || `Incident update failed (${response.status})`);
+      Object.assign(inc, result, { time: 'just now' });
       renderIncidentsTable();
+      renderRecentIncidents();
       closeModal('incidentDetailModal');
       showToast(`${inc.id} resolved`, 'success');
+    } catch (error) {
+      console.error('Incident resolution failed:', error);
+      showToast(error.message || 'Unable to resolve the incident.', 'warning');
+    } finally {
+      button.disabled = false;
     }
   });
 
@@ -781,6 +916,7 @@
   function renderZoneGrid() {
     const container = document.getElementById('zoneGrid');
     const summary = document.getElementById('zoneOverviewSummary');
+    if (!container || !summary) return;
     const signature = JSON.stringify([
       ZONES.map((zone) => [zone.id, zone.name, zone.color]),
       animals.map((animal) => [animal.id, animal.species, animal.zoneId]),
@@ -834,44 +970,94 @@
     });
   }
 
-  async function refreshMobileGpsLocation() {
+  function distanceBetweenFixesMeters(previous, current) {
+    const radians = (degrees) => degrees * Math.PI / 180;
+    const latitudeDelta = radians(current.latitude - previous.latitude);
+    const longitudeDelta = radians(current.longitude - previous.longitude);
+    const latitude1 = radians(previous.latitude);
+    const latitude2 = radians(current.latitude);
+    const haversine = Math.sin(latitudeDelta / 2) ** 2 +
+      Math.cos(latitude1) * Math.cos(latitude2) * Math.sin(longitudeDelta / 2) ** 2;
+    return 6_371_000 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+  }
+
+  function addGpsMovementSample(changes) {
+    if (!changes.length) return;
+    const values = {};
+    changes.forEach(({ deviceId, distance }) => { values[deviceId] = distance; });
+    gpsMovementHistory.push({
+      label: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      values,
+    });
+    if (gpsMovementHistory.length > 24) gpsMovementHistory.shift();
+    updateMobileMovementChart();
+  }
+
+  async function refreshMobileTrackerData() {
     try {
-      const response = await fetch('/api/location');
-      if (!response.ok) throw new Error(`Mobile location API returned ${response.status}`);
+      const response = await fetch('/api/locations');
+      if (!response.ok) throw new Error(`Mobile locations API returned ${response.status}`);
       const result = await response.json();
-      if (!result || !('location' in result)) throw new Error('Mobile location API response has no location field');
+      if (!result || !Array.isArray(result.items)) throw new Error('Mobile locations API response has no items list');
 
-      const nextLocation = result.location;
-      if (nextLocation && (
-        !Number.isFinite(nextLocation.latitude) ||
-        !Number.isFinite(nextLocation.longitude) ||
-        (nextLocation.accuracy !== null && !Number.isFinite(nextLocation.accuracy))
-      )) {
-        throw new Error('Mobile location API returned invalid coordinates');
-      }
+      const configuredIds = new Set((WIS_INITIAL_STATE.mobileTrackers || []).map((tracker) => tracker.deviceId));
+      const nextFixChanges = [];
+      mobileTrackers = result.items.map((tracker) => {
+        if (!configuredIds.has(tracker.deviceId)) throw new Error('Mobile locations API returned an unknown deviceId');
+        const location = tracker.location;
+        if (location && (
+          !Number.isFinite(location.latitude) || location.latitude < -90 || location.latitude > 90 ||
+          !Number.isFinite(location.longitude) || location.longitude < -180 || location.longitude > 180 ||
+          (location.accuracy !== null && !Number.isFinite(location.accuracy))
+        )) {
+          throw new Error(`Mobile locations API returned invalid coordinates for ${tracker.deviceId}`);
+        }
 
-      const isFirstLocation = !mobileGpsLocation && Boolean(nextLocation);
-      mobileGpsLocation = nextLocation;
-      updateMobileGpsStatus();
+        if (!location) return { ...tracker, speedMps: null };
+        const receivedAt = location.receivedAt || location.timestamp;
+        const receivedAtMs = Date.parse(receivedAt);
+        const previous = previousTrackerFixes.get(tracker.deviceId);
+        let speedMps = previous ? previous.speedMps : null;
+        if (previous && receivedAt !== previous.receivedAt) {
+          const distance = distanceBetweenFixesMeters(previous, location);
+          const elapsedSeconds = Math.max((receivedAtMs - previous.receivedAtMs) / 1000, 0.1);
+          speedMps = distance / elapsedSeconds;
+          nextFixChanges.push({ deviceId: tracker.deviceId, distance });
+        } else if (!previous) {
+          nextFixChanges.push({ deviceId: tracker.deviceId, distance: null });
+        }
+        previousTrackerFixes.set(tracker.deviceId, {
+          latitude: location.latitude,
+          longitude: location.longitude,
+          receivedAt,
+          receivedAtMs,
+          speedMps,
+        });
+        return { ...tracker, speedMps };
+      });
+
+      renderMobileTrackerCards();
       updateAllMobileGpsMarkers();
-
-      if (isFirstLocation) {
-        const activePage = document.querySelector('.page.active')?.id;
-        const activeMap = activePage === 'page-map' ? mapFull : map;
-        focusMobileGps(activeMap, false);
-      }
+      addGpsMovementSample(nextFixChanges);
+      const errorBanner = document.getElementById('mobileTrackerFeedError');
+      if (errorBanner) errorBanner.hidden = true;
 
       mobileGpsRefreshErrorShown = false;
       mobileGpsRefreshDelay = 2000;
     } catch (error) {
+      const errorBanner = document.getElementById('mobileTrackerFeedError');
+      if (errorBanner) {
+        errorBanner.hidden = false;
+        errorBanner.textContent = 'Could not refresh the phone GPS feeds. The last received fixes remain visible.';
+      }
       if (!mobileGpsRefreshErrorShown) {
-        console.error('Mobile GPS refresh failed:', error);
-        showToast('Unable to load mobile GPS location.', 'warning');
+        console.error('Mobile GPS feeds refresh failed:', error);
+        showToast('Unable to load phone GPS feeds.', 'warning');
         mobileGpsRefreshErrorShown = true;
       }
       mobileGpsRefreshDelay = Math.min(mobileGpsRefreshDelay * 2, 30_000);
     }
-    window.setTimeout(refreshMobileGpsLocation, mobileGpsRefreshDelay);
+    window.setTimeout(refreshMobileTrackerData, mobileGpsRefreshDelay);
   }
 
   async function refreshAnimalData() {
@@ -1294,19 +1480,34 @@
     sel.innerHTML = '<option value="">— None —</option>' + animals.map(a => `<option value="${a.id}">${a.id} (${a.species})</option>`).join('');
     openModal('incidentModal');
   });
-  document.getElementById('submitIncident').addEventListener('click', () => {
+  document.getElementById('submitIncident').addEventListener('click', async () => {
     const type = document.getElementById('incType').value;
-    const animal = document.getElementById('incAnimal').value || '—';
+    const animal = document.getElementById('incAnimal').value || null;
     const zoneId = document.getElementById('incZone').value;
     const desc = document.getElementById('incDesc').value.trim();
     if (!desc) { showToast('Provide a description', 'warning'); return; }
-    const zone = ZONES.find(z => z.id === zoneId);
-    const counter = String(incidents.length + 13).padStart(3, '0');
-    incidents.unshift({ id: 'INC-' + counter, type, animal, zone: zone ? zone.name : '—', time: 'just now', status: 'Open', description: desc });
-    closeModal('incidentModal');
-    document.getElementById('incidentForm').reset();
-    renderIncidentsTable();
-    showToast(`Incident INC-${counter} reported`, 'success');
+    const button = document.getElementById('submitIncident');
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/incidents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type, animal, zoneId, description: desc }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || `Incident report failed (${response.status})`);
+      incidents.unshift({ ...result, animal: result.animal || '—', time: 'just now' });
+      closeModal('incidentModal');
+      document.getElementById('incidentForm').reset();
+      renderIncidentsTable();
+      renderRecentIncidents();
+      showToast(`Incident ${result.id} reported`, 'success');
+    } catch (error) {
+      console.error('Incident report failed:', error);
+      showToast(error.message || 'Unable to report the incident.', 'warning');
+    } finally {
+      button.disabled = false;
+    }
   });
 
   // ---------- ADD TASK ----------
@@ -1506,7 +1707,7 @@
   document.getElementById('genKeyBtn').addEventListener('click', () => showToast('New API key generated', 'success'));
 
   // ---------- CHARTS ----------
-  let activityChartInst, speciesChartInst, healthDistChartInst, zonePopChartInst, healthTempChartInst, healthHRChartInst;
+  let activityChartInst, speciesChartInst, healthDistChartInst, zonePopChartInst, healthTempChartInst, healthHRChartInst, mobileMovementChartInst;
 
   function initCharts() {
     const actCtx = document.getElementById('activityChart').getContext('2d');
@@ -1535,6 +1736,53 @@
     const zpCtx = document.getElementById('zonePopChart').getContext('2d');
     const zoneCounts = ZONES.map(z => animals.filter(a => a.zoneId === z.id).length);
     zonePopChartInst = new Chart(zpCtx, { type: 'bar', data: { labels: ZONES.map(z => z.name.split(' ')[0]), datasets: [{ data: zoneCounts, backgroundColor: ZONES.map(z => z.color), borderRadius: 6, borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { color: '#5b7a8c', font: { size: 10 } } }, y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#5b7a8c', font: { size: 10 } }, beginAtZero: true } } } });
+    const movementCtx = document.getElementById('mobileMovementChart').getContext('2d');
+    mobileMovementChartInst = new Chart(movementCtx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: mobileTrackers.map((tracker) => ({
+          label: `${tracker.species} · ${tracker.name}`,
+          data: [],
+          borderColor: tracker.color,
+          backgroundColor: `${tracker.color}20`,
+          borderWidth: 2,
+          pointRadius: 2,
+          tension: 0.25,
+          spanGaps: false,
+        })),
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { intersect: false, mode: 'index' },
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: { color: '#94a3b8', font: { size: 9 }, boxWidth: 8, usePointStyle: true, pointStyle: 'circle' },
+          },
+          tooltip: { callbacks: { label: (context) => `${context.dataset.label}: ${context.parsed.y === null ? 'waiting for next fix' : `${context.parsed.y.toFixed(1)} m`}` } },
+        },
+        scales: {
+          x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#5b7a8c', font: { size: 8 }, maxTicksLimit: 5 } },
+          y: { beginAtZero: true, title: { display: true, text: 'Distance between fixes (m)', color: '#8195a5', font: { size: 8 } }, grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#5b7a8c', font: { size: 8 }, maxTicksLimit: 4 } },
+        },
+      },
+    });
+  }
+
+  function updateMobileMovementChart() {
+    if (!mobileMovementChartInst) return;
+    mobileMovementChartInst.data.labels = gpsMovementHistory.map((sample) => sample.label);
+    mobileMovementChartInst.data.datasets.forEach((dataset, index) => {
+      const tracker = mobileTrackers[index];
+      dataset.data = gpsMovementHistory.map((sample) => (
+        Object.prototype.hasOwnProperty.call(sample.values, tracker.deviceId)
+          ? sample.values[tracker.deviceId]
+          : null
+      ));
+    });
+    mobileMovementChartInst.update('none');
   }
 
   function updateCharts() {
@@ -1564,10 +1812,7 @@
     map.on('move zoom moveend zoomend', () => updateMarkerPositions(map, 'animalMarkers'));
     renderAnimalMarkers('animalMarkers', map);
     updateMobileGpsMarker(map);
-    setTimeout(() => {
-      if (mobileGpsLocation) focusMobileGps(map, false);
-      else fitAllAnimals(map);
-    }, 500);
+    setTimeout(() => fitAllAnimals(map), 500);
     document.getElementById('zoomIn').addEventListener('click', () => map.zoomIn());
     document.getElementById('zoomOut').addEventListener('click', () => map.zoomOut());
     document.getElementById('resetView').addEventListener('click', () => { fitAllAnimals(map); showToast('Fitted to all animals', 'info'); });
@@ -1584,8 +1829,7 @@
     updateMobileGpsMarker(mapFull);
     setTimeout(() => {
       mapFull.invalidateSize();
-      if (mobileGpsLocation) focusMobileGps(mapFull, false);
-      else fitAllAnimals(mapFull);
+      fitAllAnimals(mapFull);
       updateMarkerPositions(mapFull, 'animalMarkersFull');
     }, 200);
     document.getElementById('zoomInFull').addEventListener('click', () => mapFull.zoomIn());
@@ -1619,15 +1863,13 @@
           updateMobileGpsMarker(mapFullscreen);
           setTimeout(() => {
             mapFullscreen.invalidateSize();
-            if (mobileGpsLocation) focusMobileGps(mapFullscreen, false);
-            else fitAllAnimals(mapFullscreen);
+            fitAllAnimals(mapFullscreen);
           }, 200);
         }
       } else {
         setTimeout(() => {
           mapFullscreen.invalidateSize();
-          if (mobileGpsLocation) focusMobileGps(mapFullscreen, false);
-          else fitAllAnimals(mapFullscreen);
+          fitAllAnimals(mapFullscreen);
         }, 100);
       }
     }, 100);
@@ -1647,6 +1889,7 @@
     renderRecentActivity();
     renderZoneGrid();
     renderIncidentsTable();
+    renderRecentIncidents();
     renderTasks();
     renderDevicesTable();
     renderUsersTable();
@@ -1657,12 +1900,17 @@
     updateZoneSelects();
     setTimeout(initDashboardMap, 150);
     refreshAnimalData();
-    refreshMobileGpsLocation();
-    document.querySelectorAll('[data-focus-mobile-gps]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const targetMap = button.dataset.focusMobileGps === 'full' ? mapFull : map;
-        focusMobileGps(targetMap);
-      });
+    renderMobileTrackerCards();
+    refreshMobileTrackerData();
+    document.getElementById('mobileTrackerCards')?.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-focus-tracker]');
+      if (button && !button.disabled) focusMobileTracker(button.dataset.focusTracker);
+    });
+    document.querySelectorAll('[data-open-trackers]').forEach((button) => {
+      button.addEventListener('click', () => document.querySelector('.nav-item[data-page="animals"]')?.click());
+    });
+    document.getElementById('viewAllIncidents')?.addEventListener('click', () => {
+      document.querySelector('.nav-item[data-page="incidents"]')?.click();
     });
     setInterval(() => { updateLivePanel(); if (document.getElementById('page-dashboard').classList.contains('active')) renderZoneGrid(); }, 1500);
     setInterval(updateCharts, 3000);

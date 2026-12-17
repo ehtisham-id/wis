@@ -151,6 +151,41 @@ test('accepts mobile GPS updates, validates coordinates, and exposes the latest 
   }
 });
 
+test('keeps Dog, Cat, and Cow phone GPS feeds separate by deviceId', async () => {
+  const feeds = [
+    { deviceId: 'DOG-001', latitude: 31.5497, longitude: 74.3436 },
+    { deviceId: 'CAT-001', latitude: 24.8607, longitude: 67.0011 },
+    { deviceId: 'COW-001', latitude: 33.6844, longitude: 73.0479 },
+  ];
+
+  for (const feed of feeds) {
+    const response = await fetch(`${baseUrl}/location`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...feed, accuracy: 8.2 }),
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).location.deviceId, feed.deviceId);
+  }
+
+  const response = await fetch(`${baseUrl}/locations`);
+  assert.equal(response.status, 200);
+  const { items } = await response.json();
+  assert.deepEqual(items.map((item) => item.deviceId), ['DOG-001', 'CAT-001', 'COW-001']);
+  feeds.forEach((feed, index) => {
+    assert.equal(items[index].location.latitude, feed.latitude);
+    assert.equal(items[index].location.longitude, feed.longitude);
+  });
+
+  const unknownDevice = await fetch(`${baseUrl}/location`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ deviceId: 'PHONE-004', latitude: 0, longitude: 0 }),
+  });
+  assert.equal(unknownDevice.status, 400);
+  assert.equal((await unknownDevice.json()).field, 'deviceId');
+});
+
 test('creates prototype entities, updates tasks, and validates request bodies', async () => {
   const animalResponse = await fetch(`${baseUrl}/animals`, {
     method: 'POST',

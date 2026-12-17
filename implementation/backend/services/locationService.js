@@ -1,6 +1,8 @@
 const ApiError = require('../exceptions/ApiError');
 const mobileLocationModel = require('../models/mobileLocationModel');
+const mobileTrackers = require('../data/mobileTrackers');
 const { requiredNumber } = require('./validationService');
+const trackedDeviceIds = new Set(mobileTrackers.map((tracker) => tracker.deviceId));
 
 function parseTimestamp(value) {
   const isoTimestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i;
@@ -11,6 +13,10 @@ function parseTimestamp(value) {
 }
 
 async function save(body) {
+  const deviceId = body.deviceId === undefined ? undefined : body.deviceId;
+  if (deviceId !== undefined && (typeof deviceId !== 'string' || !trackedDeviceIds.has(deviceId))) {
+    throw new ApiError(400, `deviceId must be one of: ${[...trackedDeviceIds].join(', ')}`, 'deviceId');
+  }
   const latitude = requiredNumber(body, 'latitude', -90, 90);
   const longitude = requiredNumber(body, 'longitude', -180, 180);
   const accuracy = body.accuracy === undefined
@@ -20,11 +26,24 @@ async function save(body) {
     ? new Date().toISOString()
     : parseTimestamp(body.timestamp);
 
-  return mobileLocationModel.save({ latitude, longitude, accuracy, timestamp });
+  return mobileLocationModel.save({ deviceId, latitude, longitude, accuracy, timestamp });
 }
 
 async function findLatest() {
   return mobileLocationModel.findLatest();
 }
 
-module.exports = { findLatest, save };
+async function findTrackedAnimals() {
+  return {
+    items: await Promise.all(mobileTrackers.map(async (tracker) => ({
+      ...tracker,
+      location: await mobileLocationModel.findByDeviceId(tracker.deviceId),
+    }))),
+  };
+}
+
+function getTrackerProfiles() {
+  return mobileTrackers.map((tracker) => ({ ...tracker, location: null }));
+}
+
+module.exports = { findLatest, findTrackedAnimals, getTrackerProfiles, save };

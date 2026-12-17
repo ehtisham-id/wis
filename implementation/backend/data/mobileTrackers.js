@@ -1,0 +1,40 @@
+const mobileTrackers = [
+  {
+    deviceId: 'DOG-001',
+    animalId: 'DOG-001',
+    name: 'Bruno',
+    species: 'Dog',
+    scientificName: 'Canis lupus familiaris',
+    breed: 'Golden Retriever',
+    icon: 'fa-dog',
+    color: '#38bdf8',
+    image: 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&w=640&q=80',
+    imageAlt: 'Golden retriever outdoors',
+  },
+  {
+    deviceId: 'CAT-001',
+    animalId: 'CAT-001',
+    name: 'Luna',
+    species: 'Cat',
+    scientificName: 'Felis catus',
+    breed: 'Domestic shorthair',
+    icon: 'fa-cat',
+    color: '#fbbf24',
+    image: 'https://images.unsplash.com/photo-1573865526739-10659fec78a5?auto=format&fit=crop&w=640&q=80',
+    imageAlt: 'Domestic cat',
+  },
+  {
+    deviceId: 'COW-001',
+    animalId: 'COW-001',
+    name: 'Gauri',
+    species: 'Cow',
+    scientificName: 'Bos indicus',
+    breed: 'Sahiwal type',
+    icon: 'fa-cow',
+    color: '#a78bfa',
+    image: 'https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=640&q=80',
+    imageAlt: 'Cattle grazing in a green field',
+  },
+];
+
+module.exports = mobileTrackers;
