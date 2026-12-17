@@ -94,6 +94,63 @@ test('returns history, observations, alerts, zones, and analytics in API shapes'
   assert.equal(typeof analyticsBody.speciesCounts.Markhor, 'number');
 });
 
+test('accepts mobile GPS updates, validates coordinates, and exposes the latest fix', async () => {
+  const timestamp = '2026-12-16T23:30:00Z';
+  const response = await fetch(`${baseUrl}/location`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      latitude: 37.421998,
+      longitude: -122.084,
+      accuracy: 12.5,
+      timestamp,
+    }),
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('access-control-allow-origin'), '*');
+  const body = await response.json();
+  assert.equal(body.accepted, true);
+  assert.deepEqual(
+    {
+      latitude: body.location.latitude,
+      longitude: body.location.longitude,
+      accuracy: body.location.accuracy,
+      timestamp: body.location.timestamp,
+    },
+    { latitude: 37.421998, longitude: -122.084, accuracy: 12.5, timestamp },
+  );
+  assert.equal(typeof body.location.receivedAt, 'string');
+
+  const latest = await fetch(`${baseUrl}/location`);
+  assert.deepEqual((await latest.json()).location, body.location);
+
+  const coordinatesOnly = await fetch(`${baseUrl}/location`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ latitude: 0, longitude: 0 }),
+  });
+  assert.equal(coordinatesOnly.status, 200);
+  const minimalLocation = (await coordinatesOnly.json()).location;
+  assert.equal(minimalLocation.accuracy, null);
+  assert.ok(Number.isFinite(Date.parse(minimalLocation.timestamp)));
+
+  const invalidCases = [
+    [{ latitude: 91, longitude: 0 }, 'latitude'],
+    [{ latitude: 0, longitude: -181 }, 'longitude'],
+    [{ latitude: 0, longitude: 0, accuracy: -1 }, 'accuracy'],
+    [{ latitude: 0, longitude: 0, timestamp: 'yesterday' }, 'timestamp'],
+  ];
+  for (const [payload, field] of invalidCases) {
+    const invalid = await fetch(`${baseUrl}/location`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    assert.equal(invalid.status, 400);
+    assert.equal((await invalid.json()).field, field);
+  }
+});
+
 test('creates prototype entities, updates tasks, and validates request bodies', async () => {
   const animalResponse = await fetch(`${baseUrl}/animals`, {
     method: 'POST',

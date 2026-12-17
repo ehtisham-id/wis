@@ -18,6 +18,22 @@
     'Sindh Ibex': '🐐',
     Chinkara: '🦌',
   };
+  const ANIMAL_ICON_ASSETS = {
+    'Punjab Urial': '1f40f',
+    Markhor: '1f410',
+    'Snow Leopard': '1f406',
+    'Himalayan Brown Bear': '1f43b',
+    'Sindh Ibex': '1f410',
+    Chinkara: '1f98c',
+  };
+  const ANIMAL_COLORS = {
+    'Punjab Urial': '#d6a64f',
+    Markhor: '#f08c46',
+    'Snow Leopard': '#74c0d8',
+    'Himalayan Brown Bear': '#b59a79',
+    'Sindh Ibex': '#d98974',
+    Chinkara: '#9abf65',
+  };
 
   const ROLES = {
     admin: {
@@ -84,11 +100,12 @@
   let drawnPolyline = null;
   let patrolPoints = [];
   let patrolPolyline = null;
-  let lastTick = performance.now();
   let currentIncidentId = null;
   let routePlaybackInterval = null;
   let playbackMarker = null;
   let animalTrails = {};
+  let animalRefreshErrorShown = false;
+  let animalRefreshDelay = 2000;
 
   animals.forEach(a => {
     animalTrails[a.id] = [{ lat: a.lat, lng: a.lng, time: Date.now(), activity: a.behavior }];
@@ -106,9 +123,17 @@
   function initLeafletMap(elementId, options = {}) {
     const el = document.getElementById(elementId);
     if (!el) return null;
-    const m = L.map(elementId, { center: CENTER, zoom: options.zoom || 14, zoomControl: false, attributionControl: false, preferCanvas: true });
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, tileSize: 256 }).addTo(m);
-    L.tileLayer('https://stamen-tiles.a.ssl.fastly.net/toner-labels/{z}/{x}/{y}.png', { maxZoom: 19, opacity: 0.35 }).addTo(m);
+    const m = L.map(elementId, { center: CENTER, zoom: options.zoom || 14, zoomControl: false, attributionControl: true, preferCanvas: true });
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      tileSize: 256,
+      attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community',
+    }).addTo(m);
+    L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      opacity: 0.9,
+      attribution: 'Labels &copy; Esri',
+    }).addTo(m);
     return m;
   }
 
@@ -134,10 +159,24 @@
   function fitAllAnimals(m) {
     if (!m || animals.length === 0) return;
     const bounds = L.latLngBounds(animals.map(a => [a.lat, a.lng]));
-    m.fitBounds(bounds, { padding: [60, 60], maxZoom: 15 });
+    m.fitBounds(bounds, { padding: [90, 90], maxZoom: 13 });
   }
 
   // ---------- MARKERS ----------
+  function animalIconMarkup(species, className) {
+    const emoji = ANIMAL_ICONS[species] || '🐾';
+    const asset = ANIMAL_ICON_ASSETS[species];
+    if (!asset) return emoji;
+    return `<img class="${className}" src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/${asset}.svg" alt="${emoji}">`;
+  }
+
+  document.addEventListener('error', (event) => {
+    const image = event.target;
+    if (image instanceof HTMLImageElement && image.classList.contains('species-icon')) {
+      image.replaceWith(document.createTextNode(image.alt));
+    }
+  }, true);
+
   function renderAnimalMarkers(containerId, m) {
     const container = document.getElementById(containerId);
     if (!container || !m) return;
@@ -147,8 +186,13 @@
       marker.className = 'animal-marker' + (a.id === selectedAnimalId ? ' selected' : '');
       marker.id = containerId + '-' + a.id;
       marker.dataset.animalId = a.id;
+      marker.dataset.behavior = a.behavior;
+      marker.dataset.species = a.species;
+      marker.setAttribute('role', 'button');
+      marker.setAttribute('tabindex', '0');
+      marker.setAttribute('aria-label', `${a.species}, ${a.id}, ${a.behavior.toLowerCase()}`);
       const healthClass = a.health.toLowerCase();
-      const icon = ANIMAL_ICONS[a.species] || '🐾';
+      const color = ANIMAL_COLORS[a.species] || '#94a3b8';
       const zone = ZONES.find(z => z.id === a.zoneId);
       marker.innerHTML = `
         <div class="animal-tooltip">
@@ -157,14 +201,21 @@
           <div class="tooltip-row"><span class="label">Zone</span><span class="value">${zone ? zone.name : '—'}</span></div>
           <div class="tooltip-row"><span class="label">Health</span><span class="value" data-field="health" style="color:${a.health === 'HEALTHY' ? '#4ade80' : a.health === 'WARNING' ? '#f97316' : '#ef4444'}">${a.health}</span></div>
           <div class="tooltip-row"><span class="label">Activity</span><span class="value" data-field="activity">${a.behavior.replace('_',' ')}</span></div>
+          <div class="tooltip-row"><span class="label">Speed</span><span class="value" data-field="speed">${a.speed.toFixed(1)} m/s</span></div>
           <div class="tooltip-row"><span class="label">Temp</span><span class="value" data-field="temp">${a.temp.toFixed(1)}°C</span></div>
           <div class="tooltip-row"><span class="label">Heart Rate</span><span class="value" data-field="hr">${Math.round(a.hr)} bpm</span></div>
           <div class="tooltip-hint">Click to view full details</div>
         </div>
         <div class="animal-label ${healthClass}"><span class="dot"></span>${a.id}</div>
-        <div class="animal-sprite-wrap"><span class="animal-sprite" role="img" aria-label="${a.species}">${icon}</span></div>
+        <div class="animal-sprite-wrap"><span class="animal-sprite" role="img" aria-label="${a.species}" style="--species-color:${color}">${animalIconMarkup(a.species, 'species-icon')}</span></div>
       `;
       marker.addEventListener('click', (e) => { e.stopPropagation(); selectAnimal(a.id); });
+      marker.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectAnimal(a.id);
+        }
+      });
       container.appendChild(marker);
     });
     updateMarkerPositions(m, containerId);
@@ -174,12 +225,26 @@
     if (!m) return;
     const container = document.getElementById(containerId);
     if (!container) return;
+    const showZoneLabels = m.getZoom() >= 9;
+    m.getContainer().querySelectorAll('.zone-label').forEach((label) => {
+      label.style.opacity = showZoneLabels ? '1' : '0';
+    });
     animals.forEach(a => {
       const el = document.getElementById(containerId + '-' + a.id);
       if (!el) return;
       const point = m.latLngToContainerPoint([a.lat, a.lng]);
       el.style.left = point.x + 'px';
       el.style.top = point.y + 'px';
+      el.dataset.behavior = a.behavior;
+      el.setAttribute('aria-label', `${a.species}, ${a.id}, ${a.behavior.toLowerCase()}`);
+      const activity = el.querySelector('[data-field="activity"]');
+      const speed = el.querySelector('[data-field="speed"]');
+      const temperature = el.querySelector('[data-field="temp"]');
+      const heartRate = el.querySelector('[data-field="hr"]');
+      if (activity) activity.textContent = a.behavior.replaceAll('_', ' ');
+      if (speed) speed.textContent = `${a.speed.toFixed(1)} m/s`;
+      if (temperature) temperature.textContent = `${a.temp.toFixed(1)}°C`;
+      if (heartRate) heartRate.textContent = `${Math.round(a.hr)} bpm`;
     });
   }
 
@@ -202,7 +267,8 @@
     document.getElementById('panelHealthBadge').className = 'health-badge ' + a.health.toLowerCase();
     document.getElementById('panelAnimalSub').textContent = `${a.breed} · ${a.gender} · ${a.age} years`;
     const animalIcon = document.getElementById('panelAnimalImg');
-    animalIcon.textContent = ANIMAL_ICONS[a.species] || '🐾';
+    animalIcon.innerHTML = animalIconMarkup(a.species, 'species-icon');
+    animalIcon.style.setProperty('--species-color', ANIMAL_COLORS[a.species] || '#94a3b8');
     animalIcon.setAttribute('aria-label', a.species);
     document.getElementById('infoSpecies').textContent = a.species;
     document.getElementById('infoBreed').textContent = a.breed;
@@ -568,7 +634,7 @@
     const allSpecies = ['Punjab Urial', 'Markhor', 'Snow Leopard', 'Himalayan Brown Bear', 'Sindh Ibex', 'Chinkara'];
     document.getElementById('speciesList').innerHTML = allSpecies.map(sp => `
       <div class="species-item" data-species="${sp}">
-        <span class="sprite-mini" role="img" aria-label="${sp}">${ANIMAL_ICONS[sp]}</span>
+        <span class="sprite-mini" role="img" aria-label="${sp}">${animalIconMarkup(sp, 'species-icon')}</span>
         <span>${sp}</span><span class="count">${counts[sp] || 0}</span>
       </div>
     `).join('');
@@ -663,7 +729,7 @@
       const icons = document.createElement('span');
       icons.className = 'zone-mini-icon';
       icons.setAttribute('aria-hidden', 'true');
-      icons.textContent = species.map((value) => ANIMAL_ICONS[value] || '🐾').join('');
+      icons.innerHTML = species.map((value) => animalIconMarkup(value, 'species-icon')).join('');
       header.append(name, icons);
       const count = document.createElement('span');
       count.className = 'zone-item-count';
@@ -680,6 +746,69 @@
       });
       container.appendChild(card);
     });
+  }
+
+  async function refreshAnimalData() {
+    try {
+      const response = await fetch('/api/animals?limit=100');
+      if (!response.ok) throw new Error(`Animal API returned ${response.status}`);
+      const result = await response.json();
+      if (!result || !Array.isArray(result.items)) throw new Error('Animal API response has no items list');
+
+      let addedAnimal = false;
+      result.items.forEach((updated) => {
+        let animal = animals.find((entry) => entry.id === updated.id);
+        if (!animal) {
+          animal = updated;
+          animals.push(animal);
+          animalTrails[animal.id] = [{
+            lat: animal.lat,
+            lng: animal.lng,
+            time: Date.now(),
+            activity: animal.behavior,
+          }];
+          addedAnimal = true;
+          return;
+        }
+
+        const northMeters = (updated.lat - animal.lat) * 111_320;
+        const eastMeters = (updated.lng - animal.lng) * 111_320 *
+          Math.cos(animal.lat * Math.PI / 180);
+        if (Math.hypot(northMeters, eastMeters) >= 0.25) {
+          const trail = animalTrails[animal.id] || (animalTrails[animal.id] = []);
+          trail.push({
+            lat: updated.lat,
+            lng: updated.lng,
+            time: Date.now(),
+            speed: updated.speed,
+            activity: updated.behavior,
+          });
+          if (trail.length > 200) trail.splice(0, trail.length - 200);
+        }
+        Object.assign(animal, updated);
+      });
+
+      if (addedAnimal) {
+        if (map) renderAnimalMarkers('animalMarkers', map);
+        if (mapFull) renderAnimalMarkers('animalMarkersFull', mapFull);
+        if (mapFullscreen) renderAnimalMarkers('animalMarkersFullscreen', mapFullscreen);
+        renderSpeciesList();
+        renderAnimalsTable('all');
+        renderZoneGrid();
+      }
+      updateAllMarkers();
+      updateLivePanel();
+      animalRefreshErrorShown = false;
+      animalRefreshDelay = 2000;
+    } catch (error) {
+      if (!animalRefreshErrorShown) {
+        console.error('Animal telemetry refresh failed:', error);
+        showToast('Could not refresh simulated animal positions.', 'warning');
+        animalRefreshErrorShown = true;
+      }
+      animalRefreshDelay = Math.min(animalRefreshDelay * 2, 30_000);
+    }
+    window.setTimeout(refreshAnimalData, animalRefreshDelay);
   }
 
   function updateLivePanel() {
@@ -1364,13 +1493,6 @@
   }
 
   // ---------- LOOP ----------
-  function loop(now) {
-    const dt = Math.min(100, now - lastTick);
-    lastTick = now;
-    updateAllMarkers();
-    requestAnimationFrame(loop);
-  }
-
   // ---------- INIT ----------
   window.addEventListener('load', () => {
     renderSidebarForRole();
@@ -1389,11 +1511,10 @@
     selectAnimal('MARK-001');
     updateZoneSelects();
     setTimeout(initDashboardMap, 150);
+    refreshAnimalData();
     setInterval(() => { updateLivePanel(); if (document.getElementById('page-dashboard').classList.contains('active')) renderZoneGrid(); }, 1500);
     setInterval(updateCharts, 3000);
     setTimeout(() => showToast('WIS dashboard ready', 'success'), 800);
-    lastTick = performance.now();
-    requestAnimationFrame(loop);
   });
 
   window.addEventListener('resize', () => {
