@@ -106,6 +106,10 @@
   let animalTrails = {};
   let animalRefreshErrorShown = false;
   let animalRefreshDelay = 2000;
+  let mobileGpsLocation = null;
+  let mobileGpsRefreshErrorShown = false;
+  let mobileGpsRefreshDelay = 2000;
+  const mobileGpsMarkers = new WeakMap();
 
   animals.forEach(a => {
     animalTrails[a.id] = [{ lat: a.lat, lng: a.lng, time: Date.now(), activity: a.behavior }];
@@ -160,6 +164,82 @@
     if (!m || animals.length === 0) return;
     const bounds = L.latLngBounds(animals.map(a => [a.lat, a.lng]));
     m.fitBounds(bounds, { padding: [90, 90], maxZoom: 13 });
+  }
+
+  function updateMobileGpsMarker(m) {
+    if (!m) return;
+    let marker = mobileGpsMarkers.get(m);
+    if (!mobileGpsLocation) {
+      if (marker) m.removeLayer(marker);
+      mobileGpsMarkers.delete(m);
+      return;
+    }
+
+    const position = [mobileGpsLocation.latitude, mobileGpsLocation.longitude];
+    if (!marker) {
+      marker = L.marker(position, {
+        alt: 'Mobile phone GPS location',
+        icon: L.divIcon({
+          className: 'mobile-gps-leaflet-icon',
+          html: '<div class="mobile-gps-marker"><span class="mobile-gps-marker-pin"><i class="fas fa-location-dot" aria-hidden="true"></i></span><span class="mobile-gps-marker-label">PHONE GPS</span></div>',
+          iconSize: [92, 60],
+          iconAnchor: [46, 56],
+          tooltipAnchor: [0, -52],
+        }),
+        riseOnHover: true,
+        title: 'Mobile phone GPS location',
+        zIndexOffset: 1000,
+      }).addTo(m);
+      marker.bindTooltip('', { direction: 'top', offset: [0, -8] });
+      mobileGpsMarkers.set(m, marker);
+    } else {
+      marker.setLatLng(position);
+    }
+
+    const accuracy = Number.isFinite(mobileGpsLocation.accuracy)
+      ? `±${mobileGpsLocation.accuracy.toFixed(1)} m`
+      : 'Accuracy unavailable';
+    marker.setTooltipContent(
+      `Phone GPS · ${mobileGpsLocation.latitude.toFixed(6)}, ${mobileGpsLocation.longitude.toFixed(6)} · ${accuracy}`,
+    );
+  }
+
+  function updateMobileGpsStatus() {
+    document.querySelectorAll('[data-mobile-gps-coordinates]').forEach((element) => {
+      element.textContent = mobileGpsLocation
+        ? `${mobileGpsLocation.latitude.toFixed(6)}, ${mobileGpsLocation.longitude.toFixed(6)}`
+        : 'Waiting for first location';
+    });
+    document.querySelectorAll('[data-mobile-gps-meta]').forEach((element) => {
+      if (!mobileGpsLocation) {
+        element.textContent = 'No phone GPS fix received yet';
+        return;
+      }
+      const accuracy = Number.isFinite(mobileGpsLocation.accuracy)
+        ? `±${mobileGpsLocation.accuracy.toFixed(1)} m accuracy`
+        : 'Accuracy unavailable';
+      const time = new Date(mobileGpsLocation.receivedAt || mobileGpsLocation.timestamp);
+      const received = Number.isNaN(time.getTime())
+        ? 'received just now'
+        : `received ${time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+      element.textContent = `${accuracy} · ${received}`;
+    });
+  }
+
+  function focusMobileGps(targetMap, showNotice = true) {
+    if (!mobileGpsLocation) {
+      if (showNotice) showToast('Waiting for a mobile GPS location.', 'info');
+      return;
+    }
+    if (!targetMap) {
+      if (showNotice) showToast('The selected map is not ready yet.', 'warning');
+      return;
+    }
+    targetMap.setView(
+      [mobileGpsLocation.latitude, mobileGpsLocation.longitude],
+      Math.max(targetMap.getZoom(), 15),
+    );
+    if (showNotice) showToast('Centered on your phone GPS location.', 'info');
   }
 
   // ---------- MARKERS ----------
@@ -252,6 +332,12 @@
     if (map) updateMarkerPositions(map, 'animalMarkers');
     if (mapFull) updateMarkerPositions(mapFull, 'animalMarkersFull');
     if (mapFullscreen) updateMarkerPositions(mapFullscreen, 'animalMarkersFullscreen');
+  }
+
+  function updateAllMobileGpsMarkers() {
+    updateMobileGpsMarker(map);
+    updateMobileGpsMarker(mapFull);
+    updateMobileGpsMarker(mapFullscreen);
   }
 
   // ---------- SELECT ANIMAL ----------
@@ -746,6 +832,46 @@
       });
       container.appendChild(card);
     });
+  }
+
+  async function refreshMobileGpsLocation() {
+    try {
+      const response = await fetch('/api/location');
+      if (!response.ok) throw new Error(`Mobile location API returned ${response.status}`);
+      const result = await response.json();
+      if (!result || !('location' in result)) throw new Error('Mobile location API response has no location field');
+
+      const nextLocation = result.location;
+      if (nextLocation && (
+        !Number.isFinite(nextLocation.latitude) ||
+        !Number.isFinite(nextLocation.longitude) ||
+        (nextLocation.accuracy !== null && !Number.isFinite(nextLocation.accuracy))
+      )) {
+        throw new Error('Mobile location API returned invalid coordinates');
+      }
+
+      const isFirstLocation = !mobileGpsLocation && Boolean(nextLocation);
+      mobileGpsLocation = nextLocation;
+      updateMobileGpsStatus();
+      updateAllMobileGpsMarkers();
+
+      if (isFirstLocation) {
+        const activePage = document.querySelector('.page.active')?.id;
+        const activeMap = activePage === 'page-map' ? mapFull : map;
+        focusMobileGps(activeMap, false);
+      }
+
+      mobileGpsRefreshErrorShown = false;
+      mobileGpsRefreshDelay = 2000;
+    } catch (error) {
+      if (!mobileGpsRefreshErrorShown) {
+        console.error('Mobile GPS refresh failed:', error);
+        showToast('Unable to load mobile GPS location.', 'warning');
+        mobileGpsRefreshErrorShown = true;
+      }
+      mobileGpsRefreshDelay = Math.min(mobileGpsRefreshDelay * 2, 30_000);
+    }
+    window.setTimeout(refreshMobileGpsLocation, mobileGpsRefreshDelay);
   }
 
   async function refreshAnimalData() {
@@ -1437,7 +1563,11 @@
     addZoneRectangles(map);
     map.on('move zoom moveend zoomend', () => updateMarkerPositions(map, 'animalMarkers'));
     renderAnimalMarkers('animalMarkers', map);
-    setTimeout(() => fitAllAnimals(map), 500);
+    updateMobileGpsMarker(map);
+    setTimeout(() => {
+      if (mobileGpsLocation) focusMobileGps(map, false);
+      else fitAllAnimals(map);
+    }, 500);
     document.getElementById('zoomIn').addEventListener('click', () => map.zoomIn());
     document.getElementById('zoomOut').addEventListener('click', () => map.zoomOut());
     document.getElementById('resetView').addEventListener('click', () => { fitAllAnimals(map); showToast('Fitted to all animals', 'info'); });
@@ -1451,7 +1581,13 @@
     addZoneRectangles(mapFull);
     mapFull.on('move zoom moveend zoomend', () => updateMarkerPositions(mapFull, 'animalMarkersFull'));
     renderAnimalMarkers('animalMarkersFull', mapFull);
-    setTimeout(() => { mapFull.invalidateSize(); fitAllAnimals(mapFull); updateMarkerPositions(mapFull, 'animalMarkersFull'); }, 200);
+    updateMobileGpsMarker(mapFull);
+    setTimeout(() => {
+      mapFull.invalidateSize();
+      if (mobileGpsLocation) focusMobileGps(mapFull, false);
+      else fitAllAnimals(mapFull);
+      updateMarkerPositions(mapFull, 'animalMarkersFull');
+    }, 200);
     document.getElementById('zoomInFull').addEventListener('click', () => mapFull.zoomIn());
     document.getElementById('zoomOutFull').addEventListener('click', () => mapFull.zoomOut());
     document.getElementById('resetViewFull').addEventListener('click', () => { fitAllAnimals(mapFull); showToast('Fitted', 'info'); });
@@ -1480,10 +1616,19 @@
           addZoneRectangles(mapFullscreen);
           mapFullscreen.on('move zoom moveend zoomend', () => updateMarkerPositions(mapFullscreen, 'animalMarkersFullscreen'));
           renderAnimalMarkers('animalMarkersFullscreen', mapFullscreen);
-          setTimeout(() => { mapFullscreen.invalidateSize(); fitAllAnimals(mapFullscreen); }, 200);
+          updateMobileGpsMarker(mapFullscreen);
+          setTimeout(() => {
+            mapFullscreen.invalidateSize();
+            if (mobileGpsLocation) focusMobileGps(mapFullscreen, false);
+            else fitAllAnimals(mapFullscreen);
+          }, 200);
         }
       } else {
-        setTimeout(() => { mapFullscreen.invalidateSize(); fitAllAnimals(mapFullscreen); }, 100);
+        setTimeout(() => {
+          mapFullscreen.invalidateSize();
+          if (mobileGpsLocation) focusMobileGps(mapFullscreen, false);
+          else fitAllAnimals(mapFullscreen);
+        }, 100);
       }
     }, 100);
     document.getElementById('zoomInFS').onclick = () => mapFullscreen && mapFullscreen.zoomIn();
@@ -1512,6 +1657,13 @@
     updateZoneSelects();
     setTimeout(initDashboardMap, 150);
     refreshAnimalData();
+    refreshMobileGpsLocation();
+    document.querySelectorAll('[data-focus-mobile-gps]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const targetMap = button.dataset.focusMobileGps === 'full' ? mapFull : map;
+        focusMobileGps(targetMap);
+      });
+    });
     setInterval(() => { updateLivePanel(); if (document.getElementById('page-dashboard').classList.contains('active')) renderZoneGrid(); }, 1500);
     setInterval(updateCharts, 3000);
     setTimeout(() => showToast('WIS dashboard ready', 'success'), 800);

@@ -13,11 +13,17 @@
           <div class="map-controls-right">
             <button class="map-btn" id="fullscreenBtn" title="Fullscreen"><i class="fas fa-expand"></i></button>
           </div>
+          <div class="mobile-gps-status" aria-live="polite">
+            <span class="mobile-gps-status-icon"><i class="fas fa-location-dot" aria-hidden="true"></i></span>
+            <span class="mobile-gps-status-copy"><strong>Phone GPS</strong><span data-mobile-gps-coordinates>Waiting for first location</span><small data-mobile-gps-meta>No phone GPS fix received yet</small></span>
+            <button type="button" class="mobile-gps-focus" data-focus-mobile-gps="dashboard">Locate</button>
+          </div>
           <div class="map-legend">
             <div class="legend-title">Animal health</div>
             <div class="map-legend-item"><span class="legend-dot healthy"></span> Healthy</div>
             <div class="map-legend-item"><span class="legend-dot warning"></span> Warning</div>
             <div class="map-legend-item"><span class="legend-dot critical"></span> Critical</div>
+            <div class="map-legend-item"><span class="legend-dot mobile-gps"></span> Mobile GPS</div>
             <div class="map-icon-credit">Animal icon artwork: <a href="https://github.com/jdecked/twemoji" target="_blank" rel="noreferrer">Twemoji · CC BY 4.0</a></div>
           </div>
         </div>
