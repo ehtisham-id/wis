@@ -36,6 +36,11 @@
     Cat: '1f408',
     Cow: '1f404',
   };
+  const ANIMAL_PHOTO_ASSETS = {
+    Dog: '/images/dog.jpg',
+    Cat: '/images/cat.jpg',
+    Cow: '/images/cow.jpg',
+  };
   const ANIMAL_COLORS = {
     'Punjab Urial': '#d6a64f',
     Markhor: '#f08c46',
@@ -220,7 +225,7 @@
       const position = [location.latitude, location.longitude];
       let marker = markers.get(tracker.deviceId);
       if (!marker) {
-        const html = `<div class="mobile-gps-marker" style="--tracker-color:${tracker.color}"><span class="mobile-gps-marker-icon"><i class="fas ${tracker.icon}" aria-hidden="true"></i></span><span class="mobile-gps-marker-label">${tracker.species}</span></div>`;
+        const html = `<div class="mobile-gps-marker" style="--tracker-color:${tracker.color}"><span class="mobile-gps-marker-icon">${animalIconMarkup(tracker.species, 'gps-marker-photo')}</span><span class="mobile-gps-marker-label">${tracker.species}</span></div>`;
         marker = L.marker(position, {
           alt: `${tracker.species} live GPS location`,
           icon: L.divIcon({
@@ -336,6 +341,10 @@
   // ---------- MARKERS ----------
   function animalIconMarkup(species, className) {
     const emoji = ANIMAL_ICONS[species] || '🐾';
+    const photo = ANIMAL_PHOTO_ASSETS[species];
+    if (photo) {
+      return `<img class="${className} animal-photo-image" src="${photo}" alt="${species}" data-fallback="${emoji}">`;
+    }
     const asset = ANIMAL_ICON_ASSETS[species];
     if (!asset) return emoji;
     return `<img class="${className}" src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/${asset}.svg" alt="${emoji}">`;
@@ -344,7 +353,9 @@
   document.addEventListener('error', (event) => {
     const image = event.target;
     if (!(image instanceof HTMLImageElement)) return;
-    if (image.classList.contains('species-icon')) image.replaceWith(document.createTextNode(image.alt));
+    if (image.matches('.species-icon, .gps-marker-photo')) {
+      image.replaceWith(document.createTextNode(image.dataset.fallback || image.alt));
+    }
   }, true);
 
   // ---------- SELECT ANIMAL ----------
@@ -2015,5 +2026,5 @@
     if (mapPatrol) mapPatrol.invalidateSize();
     if (mapFullscreen) mapFullscreen.invalidateSize();
     if (historyMiniMap) historyMiniMap.invalidateSize();
-    setTimeout(updateAllMarkers, 200);
+    setTimeout(updateAllMobileGpsMarkers, 200);
   });

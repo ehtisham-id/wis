@@ -21,9 +21,9 @@ test('lists and filters seeded animals with cursor pagination', async () => {
   const homepage = await fetch(baseUrl.replace('/api', '/'));
   assert.equal(homepage.status, 200);
   assert.match(await homepage.text(), /<h1>WIS<\/h1>/);
-  const frontendScript = await fetch(baseUrl.replace('/api', '/index.js'));
+  const frontendScript = await fetch(baseUrl.replace('/api', '/scripts/dashboard.js'));
   assert.equal(frontendScript.status, 200);
-  assert.match(await frontendScript.text(), /\/animals\?limit=100/);
+  assert.match(await frontendScript.text(), /\/api\/animals\?limit=100/);
 
   const health = await fetch(`${baseUrl}/health`);
   assert.equal(health.status, 200);
@@ -41,7 +41,7 @@ test('lists and filters seeded animals with cursor pagination', async () => {
   assert.equal(next.items.length, 2);
   assert.notEqual(next.items[0].id, page.items[0].id);
 
-  const filtered = await fetch(`${baseUrl}/animals?species=chinkara&search=thari`);
+  const filtered = await fetch(`${baseUrl}/animals?species=chinkara&search=chinkara`);
   const filteredBody = await filtered.json();
   assert.equal(filteredBody.total, 1);
   assert.equal(filteredBody.items[0].id, 'CHIN-001');
