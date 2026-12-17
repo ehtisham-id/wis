@@ -328,6 +328,7 @@
     .status-pill.critical { background: rgba(239,68,68,0.12); color: #ef4444; }
     .status-pill.neutral { background: rgba(107,114,128,0.15); color: #9ca3af; }
     .status-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .gps-coordinate { display: inline-block; margin-left: 0.5rem; font-size: 0.7rem; color: #94a3b8; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
     /* ============ RESEARCHER — FIXED LAYOUT ============ */
     #page-api { padding: 1.2rem; }

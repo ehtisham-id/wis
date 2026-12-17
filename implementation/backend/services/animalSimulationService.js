@@ -41,6 +41,7 @@ function createAnimalSimulator({
   random = Math.random,
   now = Date.now,
   tickIntervalMs = 1000,
+  excludedAnimalIds = new Set(),
 }) {
   const states = new Map();
   let interval = null;
@@ -162,6 +163,7 @@ function createAnimalSimulator({
       lastTickAt = at;
 
       for (const animal of animalModel.findAll()) {
+        if (excludedAnimalIds.has(animal.id)) continue;
         const zone = zoneModel.findById(animal.zoneId);
         if (!zone) continue;
         let state = states.get(animal.id);
@@ -190,7 +192,10 @@ function createAnimalSimulator({
   async function start() {
     if (interval) return;
     lastTickAt = now();
-    for (const animal of animalModel.findAll()) await initializeAnimal(animal, lastTickAt);
+    for (const animal of animalModel.findAll()) {
+      if (excludedAnimalIds.has(animal.id)) continue;
+      await initializeAnimal(animal, lastTickAt);
+    }
     interval = setInterval(() => {
       tick().catch((error) => console.error('Animal simulation update failed:', error.message));
     }, tickIntervalMs);

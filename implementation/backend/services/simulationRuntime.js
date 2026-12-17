@@ -1,8 +1,13 @@
 const animalModel = require('../models/animalModel');
 const zoneModel = require('../models/zoneModel');
+const mobileTrackers = require('../data/mobileTrackers');
 const { createAnimalSimulator } = require('./animalSimulationService');
 
-const simulator = createAnimalSimulator({ animalModel, zoneModel });
+const simulator = createAnimalSimulator({
+  animalModel,
+  zoneModel,
+  excludedAnimalIds: new Set(mobileTrackers.map((tracker) => tracker.animalId)),
+});
 let running = false;
 
 async function start() {

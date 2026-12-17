@@ -72,7 +72,7 @@
 
         <div class="card">
           <div class="card-header"><div class="card-title"><i class="fas fa-location-dot"></i> Live animal GPS feeds</div></div>
-          <p style="font-size:0.78rem; color:#94a3b8; margin-bottom:0.7rem;">Set a different endpoint path in each phone app so the server knows which animal sent the fix. GPS updates location and movement; the health values shown on the map are sample data.</p>
+          <p style="font-size:0.78rem; color:#94a3b8; margin-bottom:0.7rem;">Send a fix from each device app to its own endpoint path so the server knows which animal reported it. GPS updates location and movement; the health values shown on the map are sample data.</p>
           <div class="response-panel" style="max-height:none;">
             <pre>{
   "latitude": 37.421998,
@@ -81,7 +81,7 @@
   "timestamp": "2026-12-16T23:30:00Z"
 }</pre>
           </div>
-          <p style="font-size:0.72rem; color:#94a3b8; margin-top:0.7rem;">Dog: <code>/api/location/DOG-001</code> · Cat: <code>/api/location/CAT-001</code> · Cow: <code>/api/location/COW-001</code>. Do not send all three phones to the same unassigned endpoint.</p>
+          <p style="font-size:0.72rem; color:#94a3b8; margin-top:0.7rem;">Dog: <code>/api/location/DOG-001</code> · Cat: <code>/api/location/CAT-001</code> · Cow: <code>/api/location/COW-001</code>. Do not send all three devices to the same unassigned endpoint. The three GPS-tracked animals also appear on the Animals page with their latest fix.</p>
         </div>
 
         <div class="card">

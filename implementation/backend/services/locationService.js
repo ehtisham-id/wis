@@ -2,27 +2,54 @@ const ApiError = require('../exceptions/ApiError');
 const mobileLocationModel = require('../models/mobileLocationModel');
 const animalModel = require('../models/animalModel');
 const mobileTrackers = require('../data/mobileTrackers');
-const { requiredNumber } = require('./validationService');
 const trackedDeviceIds = new Set(mobileTrackers.map((tracker) => tracker.deviceId));
+const deviceIdsByLowercase = new Map(
+  [...trackedDeviceIds].map((deviceId) => [deviceId.toLowerCase(), deviceId]),
+);
 
-function parseTimestamp(value) {
-  const isoTimestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i;
-  if (typeof value !== 'string' || !isoTimestamp.test(value) || Number.isNaN(Date.parse(value))) {
-    throw new ApiError(400, 'timestamp must be an ISO 8601 date-time with a timezone', 'timestamp');
+function resolveDeviceId(value) {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  return deviceIdsByLowercase.get(trimmed.toLowerCase()) || trimmed;
+}
+
+function readNumber(body, field, alias, minimum, maximum, optional = false) {
+  let value = body[field] === undefined ? body[alias] : body[field];
+  if (value === undefined || value === null) {
+    if (optional) return null;
+    throw new ApiError(400, `${field} must be a number from ${minimum} to ${maximum}`, field);
+  }
+  if (typeof value === 'string' && value.trim() !== '') value = Number(value);
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < minimum || value > maximum) {
+    throw new ApiError(400, `${field} must be a number from ${minimum} to ${maximum}`, field);
   }
   return value;
 }
 
-async function save(body) {
-  const deviceId = body.deviceId;
-  if (typeof deviceId !== 'string' || !trackedDeviceIds.has(deviceId)) {
-    throw new ApiError(400, `deviceId must be one of: ${[...trackedDeviceIds].join(', ')}`, 'deviceId');
+function parseTimestamp(value) {
+  const isoTimestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i;
+  const withoutTimezone = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/i;
+  if (typeof value !== 'string') {
+    throw new ApiError(400, 'timestamp must be an ISO 8601 date-time', 'timestamp');
   }
-  const latitude = requiredNumber(body, 'latitude', -90, 90);
-  const longitude = requiredNumber(body, 'longitude', -180, 180);
-  const accuracy = body.accuracy === undefined
-    ? null
-    : requiredNumber(body, 'accuracy', 0, 100_000);
+  const normalized = withoutTimezone.test(value) ? `${value}Z` : value;
+  if (!isoTimestamp.test(normalized) || Number.isNaN(Date.parse(normalized))) {
+    throw new ApiError(400, 'timestamp must be an ISO 8601 date-time', 'timestamp');
+  }
+  return normalized;
+}
+
+async function save(body) {
+  const deviceId = resolveDeviceId(body.deviceId);
+  if (typeof deviceId !== 'string' || !deviceId.trim()) {
+    throw new ApiError(400, 'deviceId is required. POST the fix to /api/location/:deviceId or include deviceId/id in the body, query, or X-Device-ID header.', 'deviceId');
+  }
+  if (!trackedDeviceIds.has(deviceId)) {
+    throw new ApiError(400, `deviceId must be one of: ${[...trackedDeviceIds].join(', ')}. POST the fix to /api/location/<deviceId> or include deviceId/id in the body, query, or X-Device-ID header.`, 'deviceId');
+  }
+  const latitude = readNumber(body, 'latitude', 'lat', -90, 90);
+  const longitude = readNumber(body, 'longitude', 'lng', -180, 180);
+  const accuracy = readNumber(body, 'accuracy', 'accuracy', 0, 100_000, true);
   const timestamp = body.timestamp === undefined
     ? new Date().toISOString()
     : parseTimestamp(body.timestamp);
@@ -53,13 +80,21 @@ async function save(body) {
     speed,
   });
   const tracker = mobileTrackers.find((item) => item.deviceId === deviceId);
+  const behavior = speed > 0.3 ? 'WALKING' : 'RESTING';
   await animalModel.update(tracker.animalId, {
     lat: latitude,
     lng: longitude,
     speed,
-    behavior: speed > 0.3 ? 'WALKING' : 'RESTING',
+    behavior,
     gpsFix: true,
     gpsLastSeen: location.receivedAt,
+  });
+  await animalModel.appendMovement(tracker.animalId, {
+    lat: latitude,
+    lng: longitude,
+    time: timestamp,
+    speed,
+    activity: behavior,
   });
   return location;
 }

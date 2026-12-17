@@ -32,7 +32,7 @@ test('lists and filters seeded animals with cursor pagination', async () => {
   const firstPage = await fetch(`${baseUrl}/animals?limit=2`);
   assert.equal(firstPage.status, 200);
   const page = await firstPage.json();
-  assert.equal(page.total, 8);
+  assert.equal(page.total, 11);
   assert.equal(page.items.length, 2);
   assert.ok(page.nextCursor);
 
@@ -57,6 +57,7 @@ test('lists and filters seeded animals with cursor pagination', async () => {
   const allAnimals = (await allAnimalsResponse.json()).items;
   assert.deepEqual(allAnimals.map((animal) => animal.species), [
     'Punjab Urial', 'Markhor', 'Snow Leopard', 'Himalayan Brown Bear', 'Sindh Ibex', 'Chinkara', 'Tiger', 'Lion',
+    'Dog', 'Cat', 'Cow',
   ]);
   for (const [index, animal] of allAnimals.entries()) {
     const habitat = zoneItems.find((zone) => zone.id === animal.zoneId);
@@ -92,8 +93,8 @@ test('returns history, observations, alerts, zones, and analytics in API shapes'
   assert.ok((await alerts.json()).items.every((item) => item.status === 'Open'));
   assert.equal((await zones.json()).items.length, 8);
   const analyticsBody = await analytics.json();
-  assert.equal(analyticsBody.totalAnimals, 8);
-  assert.equal(analyticsBody.healthy, 8);
+  assert.equal(analyticsBody.totalAnimals, 11);
+  assert.equal(analyticsBody.healthy, 11);
   assert.equal(typeof analyticsBody.speciesCounts.Markhor, 'number');
 });
 
@@ -131,6 +132,15 @@ test('accepts device-specific GPS updates, validates coordinates, and exposes th
   const profiles = (await locations.json()).items;
   assert.deepEqual(profiles.map((item) => item.deviceId), ['DOG-001', 'CAT-001', 'COW-001']);
   assert.deepEqual(profiles[0].location, body.location);
+
+  const dogAnimal = await (await fetch(`${baseUrl}/animals/DOG-001`)).json();
+  assert.equal(dogAnimal.lat, 37.421998);
+  assert.equal(dogAnimal.lng, -122.084);
+  assert.equal(dogAnimal.gpsFix, true);
+  assert.equal(dogAnimal.behavior, 'RESTING');
+  const dogHistory = await (await fetch(`${baseUrl}/animals/DOG-001/history?limit=5`)).json();
+  assert.equal(dogHistory.points.at(-1).lat, 37.421998);
+  assert.equal(dogHistory.points.at(-1).lng, -122.084);
 
   const missingDeviceId = await fetch(`${baseUrl}/location`, {
     method: 'POST',
@@ -193,13 +203,62 @@ test('routes GPS feeds to Dog, Cat, and Cow by endpoint path', async () => {
     assert.equal(items[index].location.longitude, feed.longitude);
   });
 
-  const unknownDevice = await fetch(`${baseUrl}/location/PHONE-004`, {
+  const unknownDevice = await fetch(`${baseUrl}/location/UNKNOWN-001`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ latitude: 0, longitude: 0 }),
   });
   assert.equal(unknownDevice.status, 400);
   assert.equal((await unknownDevice.json()).field, 'deviceId');
+});
+
+test('accepts lat/lng aliases and deviceId from query or header', async () => {
+  const aliasResponse = await fetch(`${baseUrl}/location/CAT-001`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ lat: 24.8607, lng: 67.0011, accuracy: 4.5 }),
+  });
+  assert.equal(aliasResponse.status, 200);
+  assert.equal((await aliasResponse.json()).location.deviceId, 'CAT-001');
+
+  const queryResponse = await fetch(`${baseUrl}/location?deviceId=COW-001`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ latitude: 33.6844, longitude: 73.0479 }),
+  });
+  assert.equal(queryResponse.status, 200);
+  assert.equal((await queryResponse.json()).location.deviceId, 'COW-001');
+
+  const headerResponse = await fetch(`${baseUrl}/location`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Device-ID': 'dog-001',
+    },
+    body: JSON.stringify({ lat: 31.5497, lng: 74.3436 }),
+  });
+  assert.equal(headerResponse.status, 200);
+  assert.equal((await headerResponse.json()).location.deviceId, 'DOG-001');
+
+  const idResponse = await fetch(`${baseUrl}/location`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: 'cow-001', latitude: 33.6845, longitude: 73.0480 }),
+  });
+  assert.equal(idResponse.status, 200);
+  assert.equal((await idResponse.json()).location.deviceId, 'COW-001');
+
+  const timestampResponse = await fetch(`${baseUrl}/location/CAT-001`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      latitude: 24.8608,
+      longitude: 67.0012,
+      timestamp: '2026-12-17T10:00:00',
+    }),
+  });
+  assert.equal(timestampResponse.status, 200);
+  assert.equal((await timestampResponse.json()).location.timestamp, '2026-12-17T10:00:00Z');
 });
 
 test('creates prototype entities, updates tasks, and validates request bodies', async () => {

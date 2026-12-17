@@ -21,6 +21,9 @@ const animals = [
   { id: 'CHIN-001', species: 'Chinkara', name: 'Chinkara', breed: 'Indian gazelle', gender: 'Male', age: 3, weight: 24, zoneId: 'zone6', lat: 29.30, lng: 71.90, behavior: 'WALKING', health: 'HEALTHY', temp: 38.9, hr: 78, speed: 2.0, targetLat: 29.301, targetLng: 71.901 },
   { id: 'KZ-TIGER-001', species: 'Tiger', name: 'Tiger', breed: 'Bengal tiger', gender: 'Female', age: 7, weight: 140, zoneId: 'zone7', lat: 24.87605, lng: 67.02305, behavior: 'RESTING', health: 'HEALTHY', temp: 38.2, hr: 72, speed: 0, targetLat: 24.87605, targetLng: 67.02305 },
   { id: 'KZ-LION-001', species: 'Lion', name: 'Lion', breed: 'Lion', gender: 'Male', age: 8, weight: 190, zoneId: 'zone7', lat: 24.87640, lng: 67.02335, behavior: 'RESTING', health: 'HEALTHY', temp: 38.5, hr: 68, speed: 0, targetLat: 24.87640, targetLng: 67.02335 },
+  { id: 'DOG-001', species: 'Dog', name: 'Dog', breed: 'Domestic dog', gender: 'Unknown', age: 3, weight: 12, zoneId: 'zone8', lat: 33.7468, lng: 73.1365, behavior: 'RESTING', health: 'HEALTHY', temp: 38.7, hr: 88, speed: 0, targetLat: 33.7470, targetLng: 73.1367 },
+  { id: 'CAT-001', species: 'Cat', name: 'Cat', breed: 'Domestic cat', gender: 'Unknown', age: 2, weight: 4, zoneId: 'zone8', lat: 33.7480, lng: 73.1382, behavior: 'RESTING', health: 'HEALTHY', temp: 38.5, hr: 150, speed: 0, targetLat: 33.7482, targetLng: 73.1384 },
+  { id: 'COW-001', species: 'Cow', name: 'Cow', breed: 'Dairy cattle', gender: 'Female', age: 4, weight: 500, zoneId: 'zone8', lat: 33.7490, lng: 73.1368, behavior: 'GRAZING', health: 'HEALTHY', temp: 38.6, hr: 90, speed: 0, targetLat: 33.7492, targetLng: 73.1370 },
 ].map((animal) => ({ ...animal, createdAt: timestamp(60 * 24), updatedAt: timestamp(0) }));
 
 const incidents = [
@@ -62,7 +65,7 @@ const users = [
 
 const additiveSeedIds = {
   zones: ['zone7', 'zone8'],
-  animals: ['KZ-TIGER-001', 'KZ-LION-001'],
+  animals: ['KZ-TIGER-001', 'KZ-LION-001', 'DOG-001', 'CAT-001', 'COW-001'],
 };
 
 module.exports = { additiveSeedIds, animals, devices, incidents, tasks, users, zones };

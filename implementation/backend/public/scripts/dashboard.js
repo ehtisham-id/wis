@@ -525,6 +525,22 @@
   }
 
   // ---------- TABLES ----------
+  function gpsCellForAnimal(animal) {
+    const tracker = mobileTrackers.find((item) => item.animalId === animal.id);
+    if (!tracker) return '<td>—</td>';
+    const location = tracker.location;
+    if (!location) {
+      return '<td><span class="status-pill neutral"><span class="dot"></span>Waiting</span></td>';
+    }
+    const status = getTrackerStatus(tracker);
+    const label = status === 'online' ? 'Live' : status === 'stale' ? 'Stale' : 'Waiting';
+    const className = status === 'online' ? 'healthy' : status === 'stale' ? 'warning' : 'neutral';
+    const coordinates = `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`;
+    const fullCoordinates = `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}`;
+    return `<td><span class="status-pill ${className}"><span class="dot"></span>${label}</span>` +
+      `<span class="gps-coordinate" title="${tracker.deviceId} · ${fullCoordinates}">${coordinates}</span></td>`;
+  }
+
   function renderAnimalsTable(filter = 'all') {
     const tbody = document.getElementById('animalsTableBody');
     if (!tbody) return;
@@ -539,6 +555,7 @@
         <td><span class="status-pill ${a.health.toLowerCase()}"><span class="dot"></span>${a.health}</span></td>
         <td>${a.behavior.replace('_', ' ')}</td>
         <td>${a.temp.toFixed(1)}°C</td><td>${Math.round(a.hr)} bpm</td>
+        ${gpsCellForAnimal(a)}
       </tr>
     `).join('');
     tbody.querySelectorAll('tr').forEach(row => {

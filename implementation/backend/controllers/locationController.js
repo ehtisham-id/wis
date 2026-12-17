@@ -9,9 +9,15 @@ async function getTrackedAnimals(req, res) {
 }
 
 async function create(req, res) {
+  const deviceId = req.params.deviceId
+    || req.body.deviceId
+    || req.query.deviceId
+    || req.get('x-device-id')
+    || (req.body.deviceId === undefined ? req.body.id : undefined);
+  const body = deviceId && !req.body.deviceId ? { ...req.body, deviceId } : req.body;
   res.status(200).json({
     accepted: true,
-    location: await locationService.save(req.body),
+    location: await locationService.save(body),
   });
 }
 

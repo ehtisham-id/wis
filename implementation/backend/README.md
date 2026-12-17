@@ -66,6 +66,9 @@ All endpoints below are mounted under `/api`.
 | GET, POST | `/animals` | List/filter animals; create an animal |
 | GET | `/animals/:id` | Animal details |
 | GET | `/animals/:id/history` | GPS points and route summary |
+| GET | `/locations` | List the Dog, Cat, and Cow GPS trackers and their latest fixes |
+| GET | `/location` | Read the latest GPS fix |
+| POST | `/location` or `/location/:deviceId` | Send a GPS fix for DOG-001, CAT-001, or COW-001 |
 | GET | `/observations` | Generated sensor observation series |
 | GET | `/alerts` | List/filter incidents |
 | POST | `/incidents` | Create an incident |
@@ -79,6 +82,26 @@ All endpoints below are mounted under `/api`.
 | GET, POST | `/zones` | List or create zones |
 
 Animal list filters are `species`, `health`, `zoneId`, and `search`; pagination uses `limit` and `cursor`. Animal history and observations accept `from` and `to` date filters. Observations also accept `animalId` and `metric` (`temp`, `hr`, or `movement`). Alerts accept `status` (`Open` or `Resolved`).
+
+### Live GPS endpoints
+
+The three GPS trackers are Dog (`DOG-001`), Cat (`CAT-001`), and Cow (`COW-001`). Each device should send its fixes to its own endpoint:
+
+```http
+POST /api/location/DOG-001
+Content-Type: application/json
+
+{
+  "latitude": 31.5497,
+  "longitude": 74.3436,
+  "accuracy": 8.2,
+  "timestamp": "2026-12-17T10:00:00Z"
+}
+```
+
+`latitude` and `longitude` are required; `accuracy` and `timestamp` are optional. The same fields work with `lat`/`lng` aliases, and the device ID can be sent in the path, the `deviceId` body field, the `id` body field, the `?deviceId=` query parameter, or the `X-Device-ID` header. Unknown device IDs return `400` with the valid IDs. `GET /api/locations` returns all three trackers and their latest fixes; `GET /api/location` returns the most recent fix. GPS updates are stored per device and written to the linked animal record and history.
+
+If your collars use different IDs, update `deviceId` and `animalId` in `backend/data/mobileTrackers.js` and make sure the matching animal exists in `backend/data/store.js` (or add it there); the animal IDs must match for GPS updates to write to the animal record.
 
 List responses use `items` and `total`, except animals which also return `nextCursor`; zones return `items`. Validation errors return status `400` with an `error` and `field`, missing resources return `404`, and duplicate device IDs or user emails return `409`. Created records return `201`.
 
