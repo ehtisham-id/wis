@@ -533,6 +533,12 @@
           renderAnimalsTable(activeFilter ? activeFilter.dataset.filter : 'all');
         }
         if (page === 'incidents') renderIncidentsTable();
+        if (page === 'reports') {
+          window.setTimeout(() => {
+            [speciesChartInst, healthDistChartInst, zonePopChartInst, activityChartInst, mobileMovementChartInst]
+              .forEach((chart) => chart?.resize());
+          }, 100);
+        }
         if (page === 'devices') renderDevicesTable();
         if (page === 'users') renderUsersTable();
         if (page === 'integrations') { renderApiKeys(); renderWebhookEvents(); if (!apiUsageChartInst) initApiUsageChart(); }

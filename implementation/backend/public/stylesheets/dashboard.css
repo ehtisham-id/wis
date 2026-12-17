@@ -224,6 +224,7 @@
     .tracker-card { overflow: hidden; min-width: 0; border: 1px solid #243642; border-radius: 14px; background: #0b1115; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2); }
     .tracker-photo-wrap { position: relative; height: 138px; overflow: hidden; background: linear-gradient(135deg, #1d2b35, #10181f); }
     .tracker-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .tracker-photo[hidden], .tracker-photo-fallback[hidden], .mobile-gps-marker-photo [hidden] { display: none; }
     .tracker-photo-fallback { position: absolute; inset: 0; display: grid; place-items: center; color: var(--tracker-color); font-size: 3rem; }
     .tracker-status { position: absolute; top: 0.65rem; right: 0.65rem; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.55rem; border: 1px solid rgba(255,255,255,0.12); border-radius: 2rem; background: rgba(7, 17, 25, 0.9); color: #cbd5e1; font-size: 0.65rem; font-weight: 700; }
     .tracker-status > span { width: 7px; height: 7px; border-radius: 50%; background: #64748b; }
