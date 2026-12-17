@@ -52,6 +52,7 @@ async function connectAndSeed() {
     await seedAndLoadCollection(database, 'devices', seedData.devices, seedData.devices);
     await seedAndLoadCollection(database, 'users', seedData.users, seedData.users);
     await database.collection('users').createIndex({ email: 1 }, { unique: true });
+    await database.collection('mobile_locations').createIndex({ id: 1 }, { unique: true });
 
     const animalIds = seedData.animals.map((animal) => animal.id);
     const historySeed = animalIds.map((animalId) => ({
@@ -91,6 +92,23 @@ async function updateRecord(collectionName, id, changes) {
   }
 }
 
+async function findRecord(collectionName, id) {
+  if (!database) return null;
+  const record = await database.collection(collectionName).findOne({ id });
+  if (!record) return null;
+  const { _id, ...fields } = record;
+  return fields;
+}
+
+async function upsertRecord(collectionName, id, changes) {
+  if (!database) return;
+  await database.collection(collectionName).updateOne(
+    { id },
+    { $set: { ...changes, id } },
+    { upsert: true },
+  );
+}
+
 async function appendHistory(animalId, point, maxHistoryPoints) {
   if (!database) return;
   await database.collection('animal_history').updateOne(
@@ -107,4 +125,13 @@ async function close() {
   if (connectedClient) await connectedClient.close();
 }
 
-module.exports = { appendHistory, close, connectAndSeed, getDatabase, insertRecord, updateRecord };
+module.exports = {
+  appendHistory,
+  close,
+  connectAndSeed,
+  findRecord,
+  getDatabase,
+  insertRecord,
+  updateRecord,
+  upsertRecord,
+};

@@ -49,7 +49,7 @@
       button.classList.toggle('on', running);
     }
     const statusText = document.querySelector('.sim-card p');
-    if (statusText) statusText.innerHTML = `${running ? 'Live simulation running' : 'Simulation paused'}<br>Updates every 2 seconds`;
+    if (statusText) statusText.textContent = `${running ? 'Demo movement simulation active' : 'Simulation paused'} · refreshes every 2 seconds`;
   }
 
   function renderFromState(state) {

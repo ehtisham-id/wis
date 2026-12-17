@@ -4,6 +4,7 @@ const alertController = require('../controllers/alertController');
 const analyticsController = require('../controllers/analyticsController');
 const deviceController = require('../controllers/deviceController');
 const healthController = require('../controllers/healthController');
+const locationController = require('../controllers/locationController');
 const observationController = require('../controllers/observationController');
 const simulationController = require('../controllers/simulationController');
 const taskController = require('../controllers/taskController');
@@ -20,6 +21,8 @@ router.use((req, res, next) => {
 });
 
 router.get('/health', asyncHandler(healthController.getStatus));
+router.get('/location', asyncHandler(locationController.getLatest));
+router.post('/location', asyncHandler(locationController.create));
 router.get('/animals', asyncHandler(animalController.list));
 router.post('/animals', asyncHandler(animalController.create));
 router.get('/animals/:id/history', asyncHandler(animalController.getHistory));
