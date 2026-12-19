@@ -4,7 +4,7 @@ This Express application serves the WIS GPS dashboard and stores device telemetr
 
 ## Requirements and startup
 
-Requires Node.js 22.x and npm. Set `AZURE_DOCUMENT_DB` to the MongoDB-compatible Azure DocumentDB connection string and optionally set `AZURE_DOCUMENT_DB_NAME` (defaults to `wis`).
+Requires Node.js 22.x and npm. Set `AZURE_DOCUMENT_DB` to the MongoDB-compatible Azure DocumentDB connection string and optionally set `AZURE_DOCUMENT_DB_NAME` (defaults to `wis`). On first startup, provide `ADMIN_EMAIL` and `ADMIN_PASSWORD` to create the sole admin account. Set `SESSION_SECRET` to a random secret of at least 32 bytes, especially in production.
 
 ```powershell
 cd implementation\backend
@@ -12,7 +12,7 @@ npm install
 npm start
 ```
 
-The server initializes indexes for `gps_devices` and `gps_locations` before listening on port 3000. Set `PORT` to use another port. Startup reports an error and exits if the database connection cannot be established. The tests use the in-memory model and do not require Azure.
+The first successful startup stores a scrypt password hash in `admin_users`; credentials are not hard-coded. Subsequent startups use that account and do not create more users. There is no public registration route. The admin dashboard and read/assignment APIs require login; `/api/gps/location` remains open for device telemetry, and `/api/health` is public. Admin sessions use an HttpOnly, SameSite=Strict cookie and expire after eight hours. The server initializes indexes for GPS and admin collections before listening on port 3000. Set `PORT` to use another port. Startup reports an error and exits if database or first-admin configuration is invalid. The tests use in-memory models and do not require Azure.
 
 Run the tests with:
 
@@ -28,10 +28,14 @@ All endpoints are mounted under `/api`.
 |---|---|---|
 | GET | `/health` | Service health |
 | POST | `/gps/location` | Upsert telemetry for a device and append a GPS history point |
-| GET | `/gps/devices` | List devices and their current telemetry and animal assignment |
-| GET | `/gps/locations` | Return the device/telemetry rows for map and table clients |
-| PUT | `/gps/devices/{deviceId}/assign` | Assign or edit animal details for a device |
-| GET | `/gps/devices/{deviceId}/history?limit=500` | Read recorded GPS history, up to 5,000 points |
+| GET | `/gps/devices` | Admin login required; list current device telemetry and animal assignments |
+| GET | `/gps/locations` | Admin login required; return device rows for map and table clients |
+| PUT | `/gps/devices/{deviceId}/assign` | Admin login required; assign or edit animal details |
+| GET | `/gps/devices/{deviceId}/history?limit=500` | Admin login required; read GPS history, up to 5,000 points |
+
+### Admin login
+
+Configure `ADMIN_EMAIL`, `ADMIN_PASSWORD` (12–256 characters), and `SESSION_SECRET` in deployment secrets or the local `.env`, then open `/login`. The first admin is created once in the `admin_users` collection; do not share or commit those credentials. Device clients can post telemetry without a dashboard session.
 
 ### Submit telemetry
 
@@ -83,7 +87,7 @@ Numeric values may be sent as JSON numbers or numeric strings. Latitude and long
 
 `GET /api/gps/devices` and `GET /api/gps/locations` return `{ "items": [...], "total": n }`. Each row includes the device ID, assigned animal or `"Unassigned"`, type, battery, signal, status, last seen, coordinates, accuracy, altitude, speed, heading, simulated-offset flag, source, and editable animal details. Device records and route history are stored in the `gps_devices` and `gps_locations` collections.
 
-The dashboard refreshes device data every five seconds, displays only received GPS fixes, excludes fixes marked `isSimulatedOffset: true` from maps and route lines, and provides live Animal Information, GPS Devices, Route History, and telemetry Reports views. Counts and species summaries are derived from current device assignments; no demo wildlife or simulated data is shown. No simulator is started.
+The dashboard refreshes device data every five seconds and provides live Animal Information, GPS Devices, Route History, and telemetry Reports views. Devices are marked offline 30 seconds after the last telemetry was received; this state is persisted in DocumentDB. Counts and species summaries are derived from current device assignments; no demo wildlife or simulated data is shown. No simulator is started.
 
 ## Project layout
 
@@ -93,16 +97,16 @@ backend/
 ├── index.js
 ├── controllers/       # GPS and health request handlers
 ├── data/
-│   └── documentDb.js  # Azure connection, indexes, and GPS persistence
+│   └── documentDb.js  # Azure connection, indexes, and persistence
 ├── exceptions/        # API error type
-├── middleware/        # CORS, async handling, and API error handling
-├── models/            # GPS device and history model
+├── middleware/        # CORS, admin authorization, async, and error handling
+├── models/            # Admin account, GPS device, and history models
 ├── public/
 │   ├── images/
 │   ├── scripts/gps-dashboard.js
 │   └── stylesheets/dashboard.css
-├── routes/            # Dashboard and GPS API routes
-├── services/          # GPS validation and domain operations
+├── routes/            # Login, dashboard, and GPS API routes
+├── services/          # Admin authentication and GPS operations
 ├── tests/
 └── views/             # Modular dashboard, device table, and assignment form
 ```

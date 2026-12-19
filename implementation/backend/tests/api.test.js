@@ -1,9 +1,23 @@
 const assert = require('node:assert/strict');
 const { after, before, test } = require('node:test');
 const app = require('../app');
+const gpsDeviceModel = require('../models/gpsDeviceModel');
+const authService = require('../services/authService');
 
 let server;
 let baseUrl;
+let rootUrl;
+let adminCookie;
+
+async function fetchAsAdmin(path, options = {}) {
+  return fetch(`${baseUrl}${path}`, {
+    ...options,
+    headers: {
+      ...options.headers,
+      Cookie: adminCookie,
+    },
+  });
+}
 
 const telemetry = {
   deviceId: 'WIS-TEST-4821',
@@ -11,7 +25,7 @@ const telemetry = {
   battery: 87,
   signal: 'Strong',
   status: 'online',
-  lastSeen: '2026-12-19T07:18:00Z',
+  lastSeen: new Date().toISOString(),
   latitude: 12.971599,
   longitude: 77.594563,
   accuracy: 5,
@@ -23,9 +37,23 @@ const telemetry = {
 };
 
 before(async () => {
+  await authService.initialize({
+    adminEmail: 'admin@example.test',
+    adminPassword: 'test-only-admin-password',
+    sessionSecret: 'test-session-secret-with-more-than-32-bytes',
+  });
   server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   baseUrl = `http://127.0.0.1:${server.address().port}/api`;
+  rootUrl = `http://127.0.0.1:${server.address().port}`;
+  const login = await fetch(`${rootUrl}/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ email: 'admin@example.test', password: 'test-only-admin-password' }),
+    redirect: 'manual',
+  });
+  assert.equal(login.status, 302);
+  adminCookie = login.headers.get('set-cookie').split(';')[0];
 });
 
 after(async () => {
@@ -46,8 +74,8 @@ test('accepts telemetry-only devices and exposes all device and location columns
   assert.equal(saved.status, 'online');
 
   const [devicesResponse, locationsResponse] = await Promise.all([
-    fetch(`${baseUrl}/gps/devices`),
-    fetch(`${baseUrl}/gps/locations`),
+    fetchAsAdmin('/gps/devices'),
+    fetchAsAdmin('/gps/locations'),
   ]);
   const devices = await devicesResponse.json();
   const locations = await locationsResponse.json();
@@ -129,7 +157,7 @@ test('assigns and edits animal details without telemetry overwriting them', asyn
     weight: 122.5,
     imageUrl: 'https://example.test/shera.jpg',
   };
-  const assigned = await fetch(`${baseUrl}/gps/devices/${telemetry.deviceId}/assign`, {
+  const assigned = await fetchAsAdmin(`/gps/devices/${telemetry.deviceId}/assign`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(assignment),
@@ -137,7 +165,7 @@ test('assigns and edits animal details without telemetry overwriting them', asyn
   assert.equal(assigned.status, 200);
   assert.deepEqual((await assigned.json()).animalId, assignment.animalId);
 
-  const newerTelemetry = { ...telemetry, battery: 83, latitude: 12.972, lastSeen: '2026-12-19T07:19:00Z' };
+  const newerTelemetry = { ...telemetry, battery: 83, latitude: 12.972, lastSeen: new Date().toISOString() };
   const updated = await fetch(`${baseUrl}/gps/location`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -151,7 +179,7 @@ test('assigns and edits animal details without telemetry overwriting them', asyn
   assert.equal(device.battery, 83);
 
   const edited = { ...assignment, animalName: 'Shera Updated', species: 'Bengal tiger' };
-  const editResponse = await fetch(`${baseUrl}/gps/devices/${telemetry.deviceId}/assign`, {
+  const editResponse = await fetchAsAdmin(`/gps/devices/${telemetry.deviceId}/assign`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(edited),
@@ -160,7 +188,7 @@ test('assigns and edits animal details without telemetry overwriting them', asyn
 });
 
 test('records location history and reports devices that have not sent telemetry', async () => {
-  const response = await fetch(`${baseUrl}/gps/devices/${telemetry.deviceId}/history?limit=10`);
+  const response = await fetchAsAdmin(`/gps/devices/${telemetry.deviceId}/history?limit=10`);
   const history = await response.json();
   assert.equal(response.status, 200);
   assert.equal(history.deviceId, telemetry.deviceId);
@@ -168,7 +196,7 @@ test('records location history and reports devices that have not sent telemetry'
   assert.equal(history.items[0].latitude, telemetry.latitude);
   assert.equal(history.items[1].latitude, 12.972);
 
-  const missingAssignment = await fetch(`${baseUrl}/gps/devices/WIS-UNKNOWN/assign`, {
+  const missingAssignment = await fetchAsAdmin('/gps/devices/WIS-UNKNOWN/assign', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ animalId: 'A-1', animalName: 'Animal', species: 'Tiger' }),
@@ -176,8 +204,25 @@ test('records location history and reports devices that have not sent telemetry'
   assert.equal(missingAssignment.status, 404);
 });
 
+test('marks cached devices offline after telemetry has been missing for 30 seconds', async () => {
+  const staleDevice = {
+    ...telemetry,
+    deviceId: 'WIS-STALE-DEVICE',
+    lastReceivedAt: new Date(Date.now() - 31_000).toISOString(),
+  };
+  await gpsDeviceModel.loadFromDatabase([staleDevice], []);
+  await gpsDeviceModel.markStaleDevicesOffline();
+  assert.equal(gpsDeviceModel.findById(staleDevice.deviceId).status, 'offline');
+  assert.equal(gpsDeviceModel.toApiDevice(staleDevice).status, 'offline');
+});
+
 test('serves only the GPS dashboard and returns health status', async () => {
-  const homepage = await fetch(baseUrl.replace('/api', '/'));
+  const deniedDevices = await fetch(`${baseUrl}/gps/devices`);
+  assert.equal(deniedDevices.status, 401);
+
+  const homepage = await fetch(`${rootUrl}/`, {
+    headers: { Cookie: adminCookie },
+  });
   const html = await homepage.text();
   assert.equal(homepage.status, 200);
   assert.match(html, /<h1>WIS<\/h1>/);

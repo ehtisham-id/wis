@@ -773,6 +773,15 @@
     .gps-assignment-modal { max-height: 90vh; overflow-y: auto; }
     .gps-assignment-preview { display: block; max-width: 100%; max-height: 180px; margin: .5rem auto 0; border-radius: 8px; object-fit: contain; }
     .gps-dashboard-page .status-pill { white-space: nowrap; }
+    .login-page { display: grid; min-height: 100vh; place-items: center; padding: 1.25rem; background: #f3f6f7; }
+    .login-card { width: min(100%, 420px); padding: 2rem; border: 1px solid #e0e8e4; border-radius: 14px; background: #fff; box-shadow: 0 12px 40px rgba(30,55,43,.12); }
+    .login-logo { display: block; width: 52px; height: 52px; margin: 0 auto 1rem; }
+    .login-card h1 { margin: 0 0 .45rem; color: #20352b; font-size: 1.4rem; text-align: center; }
+    .login-card > p { margin: 0 0 1.5rem; color: #718078; font-size: .85rem; text-align: center; }
+    .login-card form { display: grid; gap: .65rem; }
+    .login-card .form-label { margin-top: .35rem; }
+    .login-submit { width: 100%; margin-top: .7rem; padding: .75rem; }
+    .login-error { margin-bottom: 1rem; padding: .7rem; border: 1px solid #f4c7c4; border-radius: 7px; background: #fff2f1; color: #b83232; font-size: .82rem; }
     @media (max-width: 1100px) {
       .gps-dashboard-grid { grid-template-columns: 1fr; }
       .gps-animal-details { max-height: none; }

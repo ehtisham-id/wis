@@ -2,6 +2,12 @@ const documentDb = require('../data/documentDb');
 
 const devices = new Map();
 const locationHistory = new Map();
+const offlineAfterMs = 30_000;
+
+function isStale(device, now = Date.now()) {
+  const lastSignal = Date.parse(device.lastReceivedAt || device.lastSeen);
+  return Number.isFinite(lastSignal) && now - lastSignal >= offlineAfterMs;
+}
 
 function findAll() {
   return [...devices.values()]
@@ -14,8 +20,25 @@ function findById(deviceId) {
   return device ? { ...device } : null;
 }
 
+async function markStaleDevicesOffline() {
+  const staleDevices = findAll().filter((device) => device.status !== 'offline' && isStale(device));
+  if (!staleDevices.length) return 0;
+
+  const deviceIds = staleDevices.map((device) => device.deviceId);
+  const cutoff = new Date(Date.now() - offlineAfterMs).toISOString();
+  await documentDb.markGpsDevicesOffline(deviceIds, cutoff);
+  staleDevices.forEach((device) => {
+    const current = devices.get(device.deviceId);
+    if (current && current.status !== 'offline' && isStale(current)) {
+      devices.set(device.deviceId, { ...current, status: 'offline' });
+    }
+  });
+  return staleDevices.length;
+}
+
 async function saveTelemetry(deviceId, telemetry) {
-  const saved = await documentDb.upsertGpsTelemetry(deviceId, telemetry);
+  const receivedTelemetry = { ...telemetry, lastReceivedAt: new Date().toISOString() };
+  const saved = await documentDb.upsertGpsTelemetry(deviceId, receivedTelemetry);
   devices.set(deviceId, { ...(devices.get(deviceId) || {}), ...saved });
   const point = {
     deviceId,
@@ -61,6 +84,7 @@ async function loadFromDatabase(savedDevices, savedHistory) {
 }
 
 function toApiDevice(device) {
+  const status = device.status === 'offline' || isStale(device) ? 'offline' : device.status;
   return {
     deviceId: device.deviceId,
     animalId: device.animalId || null,
@@ -70,7 +94,7 @@ function toApiDevice(device) {
     type: device.type,
     battery: device.battery,
     signal: device.signal,
-    status: device.status,
+    status,
     lastSeen: device.lastSeen,
     latitude: device.latitude,
     longitude: device.longitude,
@@ -88,4 +112,13 @@ function toApiDevice(device) {
   };
 }
 
-module.exports = { assignAnimal, findAll, findById, findHistory, loadFromDatabase, saveTelemetry, toApiDevice };
+module.exports = {
+  assignAnimal,
+  findAll,
+  findById,
+  findHistory,
+  loadFromDatabase,
+  markStaleDevicesOffline,
+  saveTelemetry,
+  toApiDevice,
+};

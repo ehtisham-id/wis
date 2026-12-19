@@ -28,8 +28,6 @@
 
   function setApiStatus(connected) {
     apiConnected = connected;
-    document.getElementById('apiStatusText').textContent = connected ? 'Live telemetry connected' : 'Telemetry connection unavailable';
-    document.getElementById('apiStatusDot').classList.toggle('offline', !connected);
   }
 
   async function requestJson(path, options = {}) {

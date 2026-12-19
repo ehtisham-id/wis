@@ -5,8 +5,10 @@ var logger = require('morgan');
 
 var indexRouter = require('./routes/index');
 var apiRouter = require('./routes/api');
+var authRouter = require('./routes/auth');
 var apiCors = require('./middleware/apiCors');
 var errorHandler = require('./middleware/errorHandler');
+var requireAdmin = require('./middleware/requireAdmin');
 
 var app = express();
 
@@ -22,9 +24,10 @@ app.get('/index.html', function(req, res) {
 });
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
+app.use('/', authRouter);
 app.use('/api', apiCors);
 app.use('/api', apiRouter);
-app.use('/', indexRouter);
+app.use('/', requireAdmin, indexRouter);
 app.use(errorHandler);
 
 module.exports = app;

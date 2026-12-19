@@ -1,14 +1,29 @@
 const assert = require('node:assert/strict');
 const { after, before, test } = require('node:test');
 const app = require('../app');
+const authService = require('../services/authService');
 
 let server;
 let baseUrl;
+let adminCookie;
 
 before(async () => {
+  await authService.initialize({
+    adminEmail: 'admin@example.test',
+    adminPassword: 'test-only-admin-password',
+    sessionSecret: 'test-session-secret-with-more-than-32-bytes',
+  });
   server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const login = await fetch(`${baseUrl}/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ email: 'admin@example.test', password: 'test-only-admin-password' }),
+    redirect: 'manual',
+  });
+  assert.equal(login.status, 302);
+  adminCookie = login.headers.get('set-cookie').split(';')[0];
 });
 
 after(async () => {
@@ -16,7 +31,24 @@ after(async () => {
 });
 
 test('renders useful monitoring tabs without demo, developer, or API-explorer sections', async () => {
-  const response = await fetch(baseUrl);
+  const loginPage = await fetch(`${baseUrl}/login`);
+  assert.equal(loginPage.status, 200);
+  assert.match(await loginPage.text(), /WIS Admin Login/);
+
+  const invalidLogin = await fetch(`${baseUrl}/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ email: 'admin@example.test', password: 'wrong-password' }),
+    redirect: 'manual',
+  });
+  assert.equal(invalidLogin.status, 401);
+  assert.match(await invalidLogin.text(), /Email or password is incorrect/);
+
+  const denied = await fetch(baseUrl, { redirect: 'manual' });
+  assert.equal(denied.status, 302);
+  assert.match(denied.headers.get('location'), /^\/login/);
+
+  const response = await fetch(baseUrl, { headers: { Cookie: adminCookie } });
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type'), /text\/html/);
   const html = await response.text();
@@ -29,6 +61,20 @@ test('renders useful monitoring tabs without demo, developer, or API-explorer se
   assert.match(html, /id="gpsHistoryPageList"/);
   assert.match(html, /id="gpsSpeciesReport"/);
   assert.doesNotMatch(html, /Developer|API Explorer|Demo \+ Live Feeds|\/api\/animals/);
+  assert.doesNotMatch(html, /Live telemetry connected|apiStatusText|apiStatusDot/);
+
+  const logout = await fetch(`${baseUrl}/logout`, {
+    method: 'POST',
+    headers: { Cookie: adminCookie },
+    redirect: 'manual',
+  });
+  assert.equal(logout.status, 302);
+  const loggedOut = await fetch(baseUrl, {
+    headers: { Cookie: logout.headers.get('set-cookie').split(';')[0] },
+    redirect: 'manual',
+  });
+  assert.equal(loggedOut.status, 302);
+  assert.match(loggedOut.headers.get('location'), /^\/login/);
   assert.doesNotMatch(html, /Simulated-offset fixes are excluded from the map/);
 });
 

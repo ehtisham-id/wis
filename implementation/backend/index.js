@@ -6,6 +6,7 @@ const app = require('./app');
 const debug = require('debug')('backend:server');
 const http = require('http');
 const documentDb = require('./data/documentDb');
+const authService = require('./services/authService');
 
 const port = normalizePort(process.env.PORT || '3000');
 app.set('port', port);
@@ -14,8 +15,17 @@ const server = http.createServer(app);
 server.on('error', onError);
 server.on('listening', onListening);
 
+let offlineStatusTimer;
+
 async function startServer() {
   await documentDb.connectAndInitializeGps();
+  await authService.initialize();
+  const gpsDeviceModel = require('./models/gpsDeviceModel');
+  offlineStatusTimer = setInterval(() => {
+    gpsDeviceModel.markStaleDevicesOffline().catch((error) => {
+      console.error(`Unable to mark stale GPS devices offline: ${error.message}`);
+    });
+  }, 1_000);
   server.listen(port);
 }
 
@@ -29,6 +39,7 @@ startServer().catch(async (error) => {
 });
 
 async function stopServer() {
+  if (offlineStatusTimer) clearInterval(offlineStatusTimer);
   if (server.listening) {
     await new Promise((resolve, reject) => {
       server.close((error) => error ? reject(error) : resolve());

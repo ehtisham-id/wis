@@ -64,6 +64,51 @@ async function updateGpsAssignment(deviceId, assignment) {
   return fields;
 }
 
+async function markGpsDevicesOffline(deviceIds, lastSeenBefore) {
+  if (!database || !deviceIds.length) return;
+  await database.collection('gps_devices').updateMany(
+    {
+      deviceId: { $in: deviceIds },
+      status: { $ne: 'offline' },
+      $or: [
+        { lastReceivedAt: { $lte: lastSeenBefore } },
+        { lastReceivedAt: { $exists: false }, lastSeen: { $lte: lastSeenBefore } },
+      ],
+    },
+    { $set: { status: 'offline' } },
+  );
+}
+
+async function findInitialAdmin() {
+  if (!database) return null;
+  const collection = database.collection('admin_users');
+  await collection.createIndex({ email: 1 }, { unique: true });
+  const count = await collection.countDocuments({});
+  if (count > 1) throw new Error('The admin_users collection must contain only one admin account.');
+  const admin = await collection.findOne({ _id: 'admin' });
+  if (count === 1 && !admin) throw new Error('The admin_users collection contains an unexpected account record.');
+  return admin;
+}
+
+async function createInitialAdmin(admin) {
+  if (!database) return null;
+  const collection = database.collection('admin_users');
+  try {
+    await collection.insertOne({ _id: 'admin', ...admin });
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    const existing = await collection.findOne({ _id: 'admin' });
+    if (existing) return existing;
+    throw error;
+  }
+  return collection.findOne({ _id: 'admin' });
+}
+
+async function findAdminByEmail(email) {
+  if (!database) return null;
+  return database.collection('admin_users').findOne({ _id: 'admin', email });
+}
+
 async function appendGpsLocation(location) {
   if (!database) return;
   await database.collection('gps_locations').insertOne(location);
@@ -90,8 +135,12 @@ module.exports = {
   appendGpsLocation,
   close,
   connectAndInitializeGps,
+  createInitialAdmin,
+  findAdminByEmail,
+  findInitialAdmin,
   findGpsHistory,
   getDatabase,
+  markGpsDevicesOffline,
   updateGpsAssignment,
   upsertGpsTelemetry,
 };
