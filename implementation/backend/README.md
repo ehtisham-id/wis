@@ -31,7 +31,7 @@ All endpoints are mounted under `/api`.
 | GET | `/gps/devices` | Admin login required; list current device telemetry and animal assignments |
 | GET | `/gps/locations` | Admin login required; return device rows for map and table clients |
 | PUT | `/gps/devices/{deviceId}/assign` | Admin login required; assign or edit animal details |
-| GET | `/gps/devices/{deviceId}/history?limit=500` | Admin login required; read GPS history, up to 5,000 points |
+| GET | `/gps/devices/{deviceId}/history?limit=5000` | Admin login required; read GPS history and calculated statistics, up to 5,000 points |
 
 ### Admin login
 
@@ -86,6 +86,8 @@ Numeric values may be sent as JSON numbers or numeric strings. Latitude and long
 ### Device and location responses
 
 `GET /api/gps/devices` and `GET /api/gps/locations` return `{ "items": [...], "total": n }`. Each row includes the device ID, assigned animal or `"Unassigned"`, type, battery, signal, status, last seen, coordinates, accuracy, altitude, speed, heading, simulated-offset flag, source, and editable animal details. Device records and route history are stored in the `gps_devices` and `gps_locations` collections.
+
+The history response includes `statistics` calculated from the returned recorded fixes: real-fix count, route distance in meters, average and maximum reported speed in meters per second, speed sample count, and elapsed duration in seconds. Simulated-offset fixes are excluded. The dashboard plots recorded speed over time, shows route statistics, and displays current device speed; all values are derived from actual received telemetry and stored history.
 
 The dashboard refreshes device data every five seconds and provides live Animal Information, GPS Devices, Route History, and telemetry Reports views. Devices are marked offline 30 seconds after the last telemetry was received; this state is persisted in DocumentDB. Counts and species summaries are derived from current device assignments; no demo wildlife or simulated data is shown. No simulator is started.
 

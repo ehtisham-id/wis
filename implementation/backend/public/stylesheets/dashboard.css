@@ -721,7 +721,7 @@
     .nav-item { width: 100%; border: 0; background: transparent; text-align: left; font-family: inherit; }
     #page-dashboard.active.gps-dashboard-page { display: flex; flex-direction: column; }
     .gps-dashboard-page .page-header { flex: 0 0 auto; }
-    .gps-stats { flex: 0 0 auto; }
+    .gps-stats { flex: 0 0 auto; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
     .gps-dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: .9rem; min-height: 390px; }
     .gps-live-map { position: relative; min-height: 390px; overflow: hidden; }
     #gpsMap, #gpsMapFull { position: absolute; inset: 0; z-index: 1; }
@@ -751,6 +751,16 @@
     #page-history .gps-history-list { max-height: calc(100vh - 260px); }
     .gps-history-device-label { margin: 0; }
     .gps-history-device-select { min-width: 220px; }
+    .gps-history-stats { grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); }
+    .gps-speed-chart-card { min-width: 0; }
+    .gps-speed-chart-wrap { position: relative; min-height: 240px; padding: .8rem 1rem; }
+    .gps-speed-chart { display: block; width: 100%; height: auto; min-height: 220px; overflow: visible; }
+    .gps-speed-chart[hidden], .gps-chart-empty[hidden] { display: none; }
+    .gps-speed-gridline { stroke: #e7eeea; stroke-width: 1; }
+    .gps-speed-axis-label { fill: #718078; font: 11px sans-serif; }
+    .gps-speed-line { fill: none; stroke: #278044; stroke-linecap: round; stroke-linejoin: round; stroke-width: 3; }
+    .gps-speed-point { fill: #278044; }
+    .gps-chart-empty { position: absolute; inset: 1rem; display: grid; place-items: center; color: #718078; text-align: center; }
     .gps-report-stats { grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); }
     .gps-report-card { max-width: 620px; }
     .gps-species-report { display: grid; gap: .45rem; padding: 1rem; color: #718078; }
@@ -768,7 +778,7 @@
     .gps-device-actions button { padding: .4rem .5rem; }
     .gps-battery { min-width: 64px; white-space: nowrap; }
     .gps-devices-table-wrap { overflow-x: auto; }
-    .gps-devices-table-wrap .data-table { min-width: 900px; }
+    .gps-devices-table-wrap .data-table { min-width: 1020px; }
     .gps-unassigned { color: #718078; font-style: italic; }
     .gps-assignment-modal { max-height: 90vh; overflow-y: auto; }
     .gps-assignment-preview { display: block; max-width: 100%; max-height: 180px; margin: .5rem auto 0; border-radius: 8px; object-fit: contain; }

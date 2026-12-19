@@ -72,16 +72,29 @@
   }
 
   function updateStats() {
+    const liveSpeeds = devices
+      .filter((device) => device.status === 'online' && device.isSimulatedOffset !== true)
+      .map((device) => device.speed)
+      .filter((speed) => Number.isFinite(speed) && speed >= 0);
+    const averageLiveSpeed = liveSpeeds.length
+      ? liveSpeeds.reduce((sum, speed) => sum + speed, 0) / liveSpeeds.length
+      : null;
     document.getElementById('gpsDeviceCount').textContent = devices.length;
     document.getElementById('gpsRecentCount').textContent = devices.filter(isRecent).length;
     document.getElementById('gpsAssignedCount').textContent = devices.filter((device) => device.animalId).length;
     document.getElementById('gpsUnassignedCount').textContent = devices.filter((device) => !device.animalId).length;
+    document.getElementById('gpsAverageSpeed').textContent =
+      averageLiveSpeed === null ? '—' : `${averageLiveSpeed.toFixed(2)} m/s`;
     document.getElementById('reportDeviceCount').textContent = devices.length;
     document.getElementById('reportAnimalCount').textContent = devices.filter((device) => device.animalId).length;
     document.getElementById('reportOnlineCount').textContent = devices.filter((device) => device.status === 'online').length;
     document.getElementById('reportRecentCount').textContent = devices.filter(isRecent).length;
     document.getElementById('reportLowBatteryCount').textContent =
       devices.filter((device) => Number.isFinite(device.battery) && device.battery <= 20).length;
+    document.getElementById('reportAverageSpeed').textContent =
+      averageLiveSpeed === null ? '—' : `${averageLiveSpeed.toFixed(2)} m/s`;
+    document.getElementById('reportMaximumSpeed').textContent =
+      liveSpeeds.length ? `${Math.max(...liveSpeeds).toFixed(2)} m/s` : '—';
   }
 
   function renderAnimalTable() {
@@ -177,7 +190,7 @@
     if (!devices.length) {
       const row = tbody.insertRow();
       const cell = row.insertCell();
-      cell.colSpan = 8;
+      cell.colSpan = 9;
       cell.className = 'gps-table-empty';
       cell.textContent = 'Waiting for telemetry from GPS devices.';
       return;
@@ -211,6 +224,9 @@
       batteryCell.appendChild(batteryBar);
 
       row.insertCell().textContent = device.signal;
+
+      row.insertCell().textContent =
+        device.isSimulatedOffset === true ? '—' : formatValue(device.speed, ' m/s');
 
       const statusCell = row.insertCell();
       const status = document.createElement('span');
@@ -430,6 +446,129 @@
     });
   }
 
+  function formatDuration(seconds) {
+    if (!Number.isFinite(seconds)) return '—';
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    if (hours) return `${hours}h ${minutes}m`;
+    if (minutes) return `${minutes}m`;
+    return `${seconds}s`;
+  }
+
+  function formatChartTimestamp(timestamp) {
+    const date = new Date(timestamp);
+    return Number.isNaN(date.getTime())
+      ? '—'
+      : date.toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+  }
+
+  function renderHistoryStatistics(statistics = null) {
+    const values = {
+      historyFixCount: statistics ? statistics.fixCount : '—',
+      historyDistance: statistics ? `${(statistics.distanceMeters / 1000).toFixed(2)} km` : '—',
+      historyAverageSpeed: statistics && statistics.averageSpeedMps !== null
+        ? `${statistics.averageSpeedMps.toFixed(2)} m/s` : '—',
+      historyMaxSpeed: statistics && statistics.maxSpeedMps !== null
+        ? `${statistics.maxSpeedMps.toFixed(2)} m/s` : '—',
+      historyDuration: statistics ? formatDuration(statistics.durationSeconds) : '—',
+    };
+    Object.entries(values).forEach(([id, value]) => {
+      document.getElementById(id).textContent = value;
+    });
+  }
+
+  function renderSpeedChart(points) {
+    const chart = document.getElementById('gpsSpeedChart');
+    const empty = document.getElementById('gpsSpeedChartEmpty');
+    chart.replaceChildren();
+    const samples = points
+      .filter((point) =>
+        point.isSimulatedOffset !== true &&
+        Number.isFinite(point.speed) &&
+        point.speed >= 0 &&
+        Number.isFinite(Date.parse(point.lastSeen)))
+      .slice()
+      .sort((left, right) => Date.parse(left.lastSeen) - Date.parse(right.lastSeen));
+    if (!samples.length) {
+      empty.hidden = false;
+      empty.textContent = points.length
+        ? 'No recorded speed values are available for this device.'
+        : 'No GPS history has been recorded for this device.';
+      return;
+    }
+
+    empty.hidden = true;
+    const namespace = 'http://www.w3.org/2000/svg';
+    const width = 760;
+    const plotLeft = 48;
+    const plotRight = 744;
+    const plotTop = 22;
+    const plotBottom = 222;
+    const maxSpeed = Math.max(...samples.map((point) => point.speed), 1);
+    const scaleMax = maxSpeed * 1.1;
+    const firstTimestamp = Date.parse(samples[0].lastSeen);
+    const lastTimestamp = Date.parse(samples[samples.length - 1].lastSeen);
+    [0, 0.5, 1].forEach((ratio) => {
+      const y = plotBottom - ratio * (plotBottom - plotTop);
+      const line = document.createElementNS(namespace, 'line');
+      line.setAttribute('x1', plotLeft);
+      line.setAttribute('x2', plotRight);
+      line.setAttribute('y1', y);
+      line.setAttribute('y2', y);
+      line.setAttribute('class', 'gps-speed-gridline');
+      chart.appendChild(line);
+
+      const label = document.createElementNS(namespace, 'text');
+      label.setAttribute('x', plotLeft - 8);
+      label.setAttribute('y', y + 4);
+      label.setAttribute('text-anchor', 'end');
+      label.setAttribute('class', 'gps-speed-axis-label');
+      label.textContent = (scaleMax * ratio).toFixed(1);
+      chart.appendChild(label);
+    });
+
+    const path = document.createElementNS(namespace, 'path');
+    const coordinates = samples.map((point) => {
+      const timestamp = Date.parse(point.lastSeen);
+      const x = firstTimestamp === lastTimestamp
+        ? (plotLeft + plotRight) / 2
+        : plotLeft + ((timestamp - firstTimestamp) / (lastTimestamp - firstTimestamp)) *
+          (plotRight - plotLeft);
+      const y = plotBottom - (point.speed / scaleMax) * (plotBottom - plotTop);
+      return `${index === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    path.setAttribute('d', coordinates.join(' '));
+    path.setAttribute('class', 'gps-speed-line');
+    chart.appendChild(path);
+    if (samples.length === 1) {
+      const point = document.createElementNS(namespace, 'circle');
+      point.setAttribute('cx', (plotLeft + plotRight) / 2);
+      point.setAttribute('cy', plotBottom - (samples[0].speed / scaleMax) * (plotBottom - plotTop));
+      point.setAttribute('r', '4');
+      point.setAttribute('class', 'gps-speed-point');
+      chart.appendChild(point);
+    }
+
+    const startLabel = document.createElementNS(namespace, 'text');
+    startLabel.setAttribute('x', plotLeft);
+    startLabel.setAttribute('y', 250);
+    startLabel.setAttribute('class', 'gps-speed-axis-label');
+    startLabel.textContent = formatChartTimestamp(samples[0].lastSeen);
+    chart.appendChild(startLabel);
+    const endLabel = document.createElementNS(namespace, 'text');
+    endLabel.setAttribute('x', width - 8);
+    endLabel.setAttribute('y', 250);
+    endLabel.setAttribute('text-anchor', 'end');
+    endLabel.setAttribute('class', 'gps-speed-axis-label');
+    endLabel.textContent = formatChartTimestamp(samples[samples.length - 1].lastSeen);
+    chart.appendChild(endLabel);
+  }
+
   async function renderHistory(deviceId) {
     const lists = [
       document.getElementById('gpsHistoryList'),
@@ -443,15 +582,19 @@
     if (!device) {
       titles.forEach((title) => { title.textContent = 'Select a GPS device'; });
       lists.forEach((list) => { list.textContent = 'History appears here after selecting a GPS device.'; });
+      renderHistoryStatistics();
+      renderSpeedChart([]);
       removeHistoryLayers();
       return;
     }
     titles.forEach((title) => { title.textContent = `${device.animalName || 'Unassigned'} · ${device.deviceId}`; });
     removeHistoryLayers();
     try {
-      const history = await requestJson(`/api/gps/devices/${encodeURIComponent(deviceId)}/history?limit=500`);
+      const history = await requestJson(`/api/gps/devices/${encodeURIComponent(deviceId)}/history?limit=5000`);
       if (deviceId !== selectedDeviceId) return;
       const points = history.items || [];
+      renderHistoryStatistics(history.statistics);
+      renderSpeedChart(points);
       lists.forEach((list) => renderHistoryRows(list, points, 'No GPS history has been recorded for this device.'));
 
       const mappedPoints = points.filter((point) =>
@@ -474,6 +617,8 @@
       if (deviceId !== selectedDeviceId) return;
       console.error('GPS history request failed:', error);
       lists.forEach((list) => { list.textContent = 'Unable to load recorded GPS history.'; });
+      renderHistoryStatistics();
+      renderSpeedChart([]);
       showToast(error.message || 'Unable to load GPS history.', 'warning');
     }
   }

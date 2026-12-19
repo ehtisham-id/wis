@@ -59,6 +59,9 @@ test('renders useful monitoring tabs without demo, developer, or API-explorer se
   assert.match(html, /id="animalsTableBody"/);
   assert.match(html, /id="gpsMapFull"/);
   assert.match(html, /id="gpsHistoryPageList"/);
+  assert.match(html, /id="gpsSpeedChart"/);
+  assert.match(html, /id="historyAverageSpeed"/);
+  assert.match(html, /id="gpsAverageSpeed"/);
   assert.match(html, /id="gpsSpeciesReport"/);
   assert.doesNotMatch(html, /Developer|API Explorer|Demo \+ Live Feeds|\/api\/animals/);
   assert.doesNotMatch(html, /Live telemetry connected|apiStatusText|apiStatusDot/);

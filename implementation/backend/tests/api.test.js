@@ -195,6 +195,9 @@ test('records location history and reports devices that have not sent telemetry'
   assert.equal(history.total, 2);
   assert.equal(history.items[0].latitude, telemetry.latitude);
   assert.equal(history.items[1].latitude, 12.972);
+  assert.equal(history.statistics.fixCount, 2);
+  assert.equal(history.statistics.averageSpeedMps, 0.6);
+  assert.equal(history.statistics.maxSpeedMps, 0.6);
 
   const missingAssignment = await fetchAsAdmin('/gps/devices/WIS-UNKNOWN/assign', {
     method: 'PUT',

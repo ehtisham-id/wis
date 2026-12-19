@@ -1,5 +1,6 @@
 const ApiError = require('../exceptions/ApiError');
 const gpsDeviceModel = require('../models/gpsDeviceModel');
+const gpsStatisticsService = require('./gpsStatisticsService');
 
 const telemetryFields = [
   'deviceId', 'type', 'battery', 'signal', 'status', 'lastSeen', 'latitude',
@@ -143,7 +144,12 @@ async function getHistory(deviceId, query) {
     throw new ApiError(400, 'limit must be an integer from 1 to 5000', 'limit');
   }
   const points = await gpsDeviceModel.findHistory(deviceId, requestedLimit);
-  return { deviceId, items: points, total: points.length };
+  return {
+    deviceId,
+    items: points,
+    total: points.length,
+    statistics: gpsStatisticsService.summarize(points),
+  };
 }
 
 module.exports = { assignAnimal, getHistory, listDevices, saveTelemetry };
