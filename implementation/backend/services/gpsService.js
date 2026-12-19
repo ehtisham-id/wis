@@ -16,12 +16,25 @@ function requiredString(body, field, maximumLength = 120) {
 }
 
 function requiredNumber(body, field, minimum, maximum, integer = false) {
-  const value = body[field];
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < minimum || value > maximum ||
+  const rawValue = body[field];
+  const value = typeof rawValue === 'number' || (typeof rawValue === 'string' && rawValue.trim())
+    ? Number(rawValue)
+    : Number.NaN;
+  if (!Number.isFinite(value) || value < minimum || value > maximum ||
       (integer && !Number.isInteger(value))) {
     throw new ApiError(400, `${field} must be a ${integer ? 'whole ' : ''}number from ${minimum} to ${maximum}`, field);
   }
   return value;
+}
+
+function optionalNumber(body, field, minimum, maximum) {
+  if (body[field] === undefined || body[field] === null || body[field] === '') return null;
+  return requiredNumber(body, field, minimum, maximum);
+}
+
+function normalizeHeading(value) {
+  const heading = optionalNumber({ heading: value }, 'heading', -Number.MAX_VALUE, Number.MAX_VALUE);
+  return heading === null ? null : ((heading % 360) + 360) % 360;
 }
 
 function assertOnlyFields(body, allowedFields) {
@@ -43,7 +56,8 @@ function validateTelemetry(body) {
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(deviceId)) {
     throw new ApiError(400, 'deviceId contains unsupported characters', 'deviceId');
   }
-  if (typeof body.isSimulatedOffset !== 'boolean') {
+  const isSimulatedOffset = body.isSimulatedOffset ?? false;
+  if (typeof isSimulatedOffset !== 'boolean') {
     throw new ApiError(400, 'isSimulatedOffset must be a boolean', 'isSimulatedOffset');
   }
   const status = requiredString(body, 'status', 30);
@@ -53,17 +67,17 @@ function validateTelemetry(body) {
   return {
     deviceId,
     type: requiredString(body, 'type', 80),
-    battery: requiredNumber(body, 'battery', 0, 100, true),
+    battery: requiredNumber(body, 'battery', 0, 100),
     signal: requiredString(body, 'signal', 40),
     status: status.toLowerCase(),
     lastSeen: parseIsoDate(body.lastSeen, 'lastSeen'),
     latitude: requiredNumber(body, 'latitude', -90, 90),
     longitude: requiredNumber(body, 'longitude', -180, 180),
-    accuracy: requiredNumber(body, 'accuracy', 0, 100_000),
-    altitude: requiredNumber(body, 'altitude', -12_000, 100_000),
-    speed: requiredNumber(body, 'speed', 0, 1_000),
-    heading: requiredNumber(body, 'heading', 0, 360),
-    isSimulatedOffset: body.isSimulatedOffset,
+    accuracy: optionalNumber(body, 'accuracy', 0, 100_000),
+    altitude: optionalNumber(body, 'altitude', -12_000, 100_000),
+    speed: optionalNumber(body, 'speed', 0, 1_000),
+    heading: normalizeHeading(body.heading),
+    isSimulatedOffset,
     source: requiredString(body, 'source', 120),
   };
 }

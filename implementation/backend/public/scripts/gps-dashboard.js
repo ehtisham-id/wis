@@ -53,6 +53,12 @@
     return value === null || value === undefined || value === '' ? '—' : `${value}${suffix}`;
   }
 
+  function formatCoordinates(latitude, longitude) {
+    return Number.isFinite(latitude) && Number.isFinite(longitude)
+      ? `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`
+      : '—';
+  }
+
   function isRecent(device) {
     const timestamp = Date.parse(device.lastSeen);
     return Number.isFinite(timestamp) && Date.now() - timestamp <= latestFixWindowMs;
@@ -320,7 +326,7 @@
           row.className = 'gps-history-row';
           [
             formatTimestamp(point.lastSeen),
-            `${point.latitude.toFixed(6)}, ${point.longitude.toFixed(6)}`,
+            formatCoordinates(point.latitude, point.longitude),
             formatValue(point.speed, ' m/s'),
             formatValue(point.accuracy, ' m'),
             `${point.heading}°`,

@@ -58,6 +58,8 @@ All endpoints are mounted under `/api`.
 
 Telemetry is upserted by `deviceId`. The upsert changes telemetry fields only and preserves any dashboard assignment. Every accepted fix is appended to `gps_locations` for history.
 
+Numeric values may be sent as JSON numbers or numeric strings. Latitude and longitude must still be valid coordinates; battery must be between 0 and 100. Accuracy, altitude, speed, and heading may be omitted or `null` when the sensor has no measurement. Heading values are normalized as compass angles (`360` becomes `0`, and values outside one revolution wrap into `0`–`359.999...`). `isSimulatedOffset` defaults to `false` when omitted.
+
 ### Assign or edit an animal
 
 `PUT /api/gps/devices/{deviceId}/assign` requires a device that has sent telemetry:

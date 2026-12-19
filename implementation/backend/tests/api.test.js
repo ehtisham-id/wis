@@ -83,6 +83,41 @@ test('rejects animal assignment fields in telemetry and validates telemetry fiel
   assert.equal((await invalid.json()).field, 'battery');
 });
 
+test('normalizes device numeric formats and compass headings without rejecting valid telemetry', async () => {
+  const flexibleTelemetry = {
+    ...telemetry,
+    deviceId: 'WIS-TEST-HEADING',
+    battery: '87.5',
+    latitude: '12.971599',
+    longitude: '77.594563',
+    accuracy: '5.5',
+    heading: 721.25,
+    altitude: null,
+    speed: null,
+    isSimulatedOffset: undefined,
+  };
+  const response = await fetch(`${baseUrl}/gps/location`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(flexibleTelemetry),
+  });
+  assert.equal(response.status, 200);
+  const saved = (await response.json()).device;
+  assert.equal(saved.battery, 87.5);
+  assert.equal(saved.latitude, 12.971599);
+  assert.equal(saved.heading, 1.25);
+  assert.equal(saved.altitude, null);
+  assert.equal(saved.speed, null);
+  assert.equal(saved.isSimulatedOffset, false);
+
+  const north = await fetch(`${baseUrl}/gps/location`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...telemetry, deviceId: 'WIS-TEST-NORTH', heading: 360 }),
+  });
+  assert.equal((await north.json()).device.heading, 0);
+});
+
 test('assigns and edits animal details without telemetry overwriting them', async () => {
   const assignment = {
     animalId: 'WIS-TGR-4821',
