@@ -62,6 +62,10 @@ test('renders useful monitoring tabs without demo, developer, or API-explorer se
   assert.match(html, /id="gpsSpeedChart"/);
   assert.match(html, /id="historyAverageSpeed"/);
   assert.match(html, /id="gpsAverageSpeed"/);
+  assert.match(html, /id="assignedAnimalSelect"/);
+  assert.match(html, /id="assignedSpecies"/);
+  assert.match(html, /value="Tiger">Tiger<\/option>/);
+  assert.match(html, /id="downloadReportBtn"/);
   assert.match(html, /rel="icon" type="image\/svg\+xml" href="\/images\/wis-logo\.svg"/);
   assert.match(html, /id="gpsSpeciesReport"/);
   assert.doesNotMatch(html, /Developer|API Explorer|Demo \+ Live Feeds|\/api\/animals/);
@@ -79,7 +83,6 @@ test('renders useful monitoring tabs without demo, developer, or API-explorer se
   });
   assert.equal(loggedOut.status, 302);
   assert.match(loggedOut.headers.get('location'), /^\/login/);
-  assert.doesNotMatch(html, /Simulated-offset fixes are excluded from the map/);
 });
 
 test('redirects direct requests for the former static homepage', async () => {

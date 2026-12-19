@@ -773,9 +773,14 @@
     .gps-history-row span { min-width: 0; overflow-wrap: anywhere; }
     .gps-history-row-header { position: sticky; top: 0; z-index: 1; border-top: 0; background: #f1f5f3; color: #63746a; font-size: .68rem; font-weight: 600; }
     .gps-device-marker { display: grid; place-items: center; width: 32px; height: 32px; border: 2px solid #fff; border-radius: 50% 50% 50% 0; background: #278044; color: #fff; box-shadow: 0 2px 7px rgba(20,40,30,.35); transform: rotate(-45deg); }
+    .gps-device-marker.gps-simulated-marker { background: #e88927; }
     .gps-device-marker i { transform: rotate(45deg); }
     .gps-device-actions { display: flex; gap: .35rem; }
     .gps-device-actions button { padding: .4rem .5rem; }
+    .gps-device-actions { flex-wrap: wrap; }
+    .filter-btn.danger { border-color: #e7c4c0; color: #b33a32; }
+    .filter-btn.danger:hover { border-color: #b33a32; background: #fff1ef; color: #a52e27; }
+    #page-animals .data-table td:last-child { white-space: nowrap; }
     .gps-battery { min-width: 64px; white-space: nowrap; }
     .gps-devices-table-wrap { overflow-x: auto; }
     .gps-devices-table-wrap .data-table { min-width: 1020px; }

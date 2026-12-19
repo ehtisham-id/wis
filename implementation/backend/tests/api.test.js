@@ -178,13 +178,114 @@ test('assigns and edits animal details without telemetry overwriting them', asyn
   assert.equal(device.imageUrl, assignment.imageUrl);
   assert.equal(device.battery, 83);
 
-  const edited = { ...assignment, animalName: 'Shera Updated', species: 'Bengal tiger' };
+  const edited = { ...assignment, animalName: 'Shera Updated' };
   const editResponse = await fetchAsAdmin(`/gps/devices/${telemetry.deviceId}/assign`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(edited),
   });
   assert.equal((await editResponse.json()).animalName, edited.animalName);
+  const animalListResponse = await fetchAsAdmin('/gps/animals');
+  const animalList = await animalListResponse.json();
+  assert.equal(animalListResponse.status, 200);
+  assert.ok(animalList.items.some((animal) =>
+    animal.animalId === assignment.animalId && animal.animalName === edited.animalName));
+});
+
+test('validates animal identifiers and species against the form options', async () => {
+  const invalidId = await fetchAsAdmin(`/gps/devices/${telemetry.deviceId}/assign`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      animalId: 'invalid id',
+      animalName: 'Animal',
+      species: 'Tiger',
+      gender: 'unknown-value',
+    }),
+  });
+  assert.equal(invalidId.status, 400);
+  assert.equal((await invalidId.json()).field, 'animalId');
+
+  const invalidSpecies = await fetchAsAdmin(`/gps/devices/${telemetry.deviceId}/assign`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      animalId: 'WIS-ANIMAL-INVALID',
+      animalName: 'Animal',
+      species: 'Unlisted species',
+    }),
+  });
+  assert.equal(invalidSpecies.status, 400);
+  assert.equal((await invalidSpecies.json()).field, 'species');
+});
+
+test('updates animal catalogue details across linked device records', async () => {
+  const updatedAnimal = {
+    animalId: 'WIS-TGR-4821',
+    animalName: 'Shera Registry Update',
+    species: 'Tiger',
+    breed: 'Bengal tiger',
+    gender: 'Female',
+    age: 7,
+    weight: 124,
+    imageUrl: '',
+  };
+  const response = await fetchAsAdmin(`/gps/animals/${updatedAnimal.animalId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(updatedAnimal),
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).animalName, updatedAnimal.animalName);
+  const devices = await fetchAsAdmin('/gps/devices');
+  const assignedDevice = (await devices.json()).items.find((item) => item.deviceId === telemetry.deviceId);
+  assert.equal(assignedDevice.animalName, updatedAnimal.animalName);
+  assert.equal(assignedDevice.weight, updatedAnimal.weight);
+});
+
+test('deletes animal details while preserving linked devices and GPS history', async () => {
+  const response = await fetchAsAdmin('/gps/animals/WIS-TGR-4821', { method: 'DELETE' });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { deleted: true, animalId: 'WIS-TGR-4821' });
+
+  const [deviceResponse, animalResponse, historyResponse] = await Promise.all([
+    fetchAsAdmin('/gps/devices'),
+    fetchAsAdmin('/gps/animals'),
+    fetchAsAdmin(`/gps/devices/${telemetry.deviceId}/history?limit=10`),
+  ]);
+  const device = (await deviceResponse.json()).items.find((item) => item.deviceId === telemetry.deviceId);
+  assert.equal(device.animalId, null);
+  assert.equal((await animalResponse.json()).items.some((animal) => animal.animalId === 'WIS-TGR-4821'), false);
+  assert.equal((await historyResponse.json()).total, 2);
+});
+
+test('deletes a device and permanently removes its recorded GPS history', async () => {
+  const deviceId = 'WIS-TEST-DELETE';
+  const created = await fetch(`${baseUrl}/gps/location`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...telemetry, deviceId }),
+  });
+  assert.equal(created.status, 200);
+  const assignment = await fetchAsAdmin(`/gps/devices/${deviceId}/assign`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      animalId: 'WIS-ORPHAN-ANIMAL',
+      animalName: 'Unlinked Animal',
+      species: 'Deer',
+    }),
+  });
+  assert.equal(assignment.status, 200);
+
+  const deleted = await fetchAsAdmin(`/gps/devices/${deviceId}`, { method: 'DELETE' });
+  assert.equal(deleted.status, 200);
+  assert.deepEqual(await deleted.json(), { deleted: true, deviceId });
+  assert.equal(gpsDeviceModel.findById(deviceId), null);
+  assert.deepEqual(await gpsDeviceModel.findHistory(deviceId), []);
+  const animalList = await fetchAsAdmin('/gps/animals');
+  const orphanedAnimal = (await animalList.json()).items.find((animal) => animal.animalId === 'WIS-ORPHAN-ANIMAL');
+  assert.deepEqual(orphanedAnimal.deviceIds, []);
 });
 
 test('records location history and reports devices that have not sent telemetry', async () => {

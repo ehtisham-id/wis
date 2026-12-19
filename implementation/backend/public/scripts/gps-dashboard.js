@@ -2,9 +2,11 @@
   const refreshIntervalMs = 5_000;
   const latestFixWindowMs = 5 * 60_000;
   let devices = Array.isArray(window.WIS_INITIAL_STATE?.devices) ? window.WIS_INITIAL_STATE.devices : [];
+  let animals = Array.isArray(window.WIS_INITIAL_STATE?.animals) ? window.WIS_INITIAL_STATE.animals : [];
   let map;
   let fullMap;
   let selectedDeviceId = null;
+  let assignmentDeviceId = null;
   let selectedImageData = '';
   let historyLayer = null;
   let fullHistoryLayer = null;
@@ -65,10 +67,9 @@
     return Number.isFinite(timestamp) && Date.now() - timestamp <= latestFixWindowMs;
   }
 
-  function hasRealLocation(device) {
+  function hasMapLocation(device) {
     return Number.isFinite(device.latitude) &&
-      Number.isFinite(device.longitude) &&
-      device.isSimulatedOffset !== true;
+      Number.isFinite(device.longitude);
   }
 
   function updateStats() {
@@ -81,12 +82,14 @@
       : null;
     document.getElementById('gpsDeviceCount').textContent = devices.length;
     document.getElementById('gpsRecentCount').textContent = devices.filter(isRecent).length;
-    document.getElementById('gpsAssignedCount').textContent = devices.filter((device) => device.animalId).length;
+    document.getElementById('gpsAssignedCount').textContent =
+      new Set(devices.filter((device) => device.animalId).map((device) => device.animalId)).size;
     document.getElementById('gpsUnassignedCount').textContent = devices.filter((device) => !device.animalId).length;
     document.getElementById('gpsAverageSpeed').textContent =
       averageLiveSpeed === null ? '—' : `${averageLiveSpeed.toFixed(2)} m/s`;
     document.getElementById('reportDeviceCount').textContent = devices.length;
-    document.getElementById('reportAnimalCount').textContent = devices.filter((device) => device.animalId).length;
+    document.getElementById('reportAnimalCount').textContent =
+      new Set(devices.filter((device) => device.animalId).map((device) => device.animalId)).size;
     document.getElementById('reportOnlineCount').textContent = devices.filter((device) => device.status === 'online').length;
     document.getElementById('reportRecentCount').textContent = devices.filter(isRecent).length;
     document.getElementById('reportLowBatteryCount').textContent =
@@ -99,40 +102,43 @@
 
   function renderAnimalTable() {
     const tbody = document.getElementById('animalsTableBody');
-    const assigned = devices.filter((device) => device.animalId);
     tbody.replaceChildren();
-    if (!assigned.length) {
+    if (!animals.length) {
       const row = tbody.insertRow();
       const cell = row.insertCell();
       cell.colSpan = 11;
       cell.className = 'gps-table-empty';
-      cell.textContent = 'Animal information appears after an animal is assigned to a GPS device.';
+      cell.textContent = 'Animal records appear after an animal is added through a GPS device.';
       return;
     }
 
-    assigned.forEach((device) => {
+    animals.forEach((animal) => {
       const row = tbody.insertRow();
       const photoCell = row.insertCell();
-      if (device.imageUrl) {
+      if (animal.imageUrl) {
         const photo = document.createElement('img');
         photo.className = 'gps-animal-table-photo';
-        photo.src = device.imageUrl;
-        photo.alt = `${device.animalName || 'Animal'} image`;
+        photo.src = animal.imageUrl;
+        photo.alt = `${animal.animalName || 'Animal'} image`;
         photo.onerror = () => photo.remove();
         photoCell.appendChild(photo);
       } else {
         photoCell.textContent = '—';
       }
+      const linkedDevices = devices.filter((device) => device.animalId === animal.animalId);
+      const lastSeen = linkedDevices
+        .map((device) => device.lastSeen)
+        .sort((left, right) => Date.parse(right) - Date.parse(left))[0];
       [
-        device.animalId,
-        device.animalName,
-        device.species,
-        device.breed,
-        device.gender,
-        formatValue(device.age, ' years'),
-        formatValue(device.weight, ' kg'),
-        device.deviceId,
-        formatTimestamp(device.lastSeen),
+        animal.animalId,
+        animal.animalName,
+        animal.species,
+        animal.breed,
+        animal.gender,
+        formatValue(animal.age, ' years'),
+        formatValue(animal.weight, ' kg'),
+        linkedDevices.length ? linkedDevices.map((device) => device.deviceId).join(', ') : 'Unassigned',
+        formatTimestamp(lastSeen),
       ].forEach((value) => {
         row.insertCell().textContent = formatValue(value);
       });
@@ -140,18 +146,24 @@
       const editButton = document.createElement('button');
       editButton.type = 'button';
       editButton.className = 'filter-btn';
-      editButton.dataset.action = 'assign';
-      editButton.dataset.deviceId = device.deviceId;
-      editButton.textContent = 'Edit Animal';
-      actionCell.appendChild(editButton);
+      editButton.dataset.action = 'edit-animal';
+      editButton.dataset.animalId = animal.animalId;
+      editButton.textContent = 'Edit';
+      const deleteButton = document.createElement('button');
+      deleteButton.type = 'button';
+      deleteButton.className = 'filter-btn danger';
+      deleteButton.dataset.action = 'delete-animal';
+      deleteButton.dataset.animalId = animal.animalId;
+      deleteButton.textContent = 'Delete';
+      actionCell.append(editButton, deleteButton);
     });
   }
 
   function renderSpeciesReport() {
     const container = document.getElementById('gpsSpeciesReport');
     const speciesCounts = new Map();
-    devices.filter((device) => device.animalId).forEach((device) => {
-      const species = device.species || 'Unspecified';
+    animals.forEach((animal) => {
+      const species = animal.species || 'Unspecified';
       speciesCounts.set(species, (speciesCounts.get(species) || 0) + 1);
     });
     container.replaceChildren();
@@ -252,8 +264,14 @@
       locateButton.dataset.action = 'locate';
       locateButton.dataset.deviceId = device.deviceId;
       locateButton.textContent = 'Locate on Map';
-      locateButton.disabled = !hasRealLocation(device);
-      actions.append(assignButton, locateButton);
+      locateButton.disabled = !hasMapLocation(device);
+      const deleteButton = document.createElement('button');
+      deleteButton.type = 'button';
+      deleteButton.className = 'filter-btn danger';
+      deleteButton.dataset.action = 'delete-device';
+      deleteButton.dataset.deviceId = device.deviceId;
+      deleteButton.textContent = 'Delete Device';
+      actions.append(assignButton, locateButton, deleteButton);
       row.insertCell().appendChild(actions);
 
       row.addEventListener('click', (event) => {
@@ -328,7 +346,7 @@
       ['Speed', formatValue(device.speed, ' m/s')],
       ['Heading', formatValue(device.heading, '°')],
       ['Telemetry source', device.source],
-      ['Simulated offset', device.isSimulatedOffset ? 'Yes — excluded from map' : 'No'],
+      ['Simulated offset', device.isSimulatedOffset ? 'Yes — shown on map' : 'No'],
     ].forEach(([label, value]) => addDetailField(fields, label, value));
     if (device.animalId) {
       [
@@ -352,9 +370,9 @@
     container.appendChild(buttons);
   }
 
-  function fitMapToRealFixes(targetMap = map) {
+  function fitMapToAllDevices(targetMap = map) {
     if (!targetMap) return;
-    const fixes = devices.filter(hasRealLocation);
+    const fixes = devices.filter(hasMapLocation);
     const points = fixes.map((device) => [device.latitude, device.longitude]);
     if (!points.length) {
       targetMap.setView([20, 0], 2);
@@ -369,36 +387,43 @@
 
   function renderMarkersOn(targetMap, targetMarkers, emptyElementId) {
     if (!targetMap) return;
-    const actualDeviceIds = new Set(devices.filter(hasRealLocation).map((device) => device.deviceId));
+    const mappedDeviceIds = new Set(devices.filter(hasMapLocation).map((device) => device.deviceId));
     targetMarkers.forEach((marker, deviceId) => {
-      if (!actualDeviceIds.has(deviceId)) {
+      if (!mappedDeviceIds.has(deviceId)) {
         targetMap.removeLayer(marker);
         targetMarkers.delete(deviceId);
       }
     });
-    devices.filter(hasRealLocation).forEach((device) => {
+    devices.filter(hasMapLocation).forEach((device) => {
       const position = [device.latitude, device.longitude];
+      const simulatedOffset = device.isSimulatedOffset === true;
+      const icon = L.divIcon({
+        className: '',
+        html: `<span class="gps-device-marker${simulatedOffset ? ' gps-simulated-marker' : ''}"><i class="fas fa-location-dot"></i></span>`,
+        iconSize: [36, 36],
+        iconAnchor: [18, 30],
+      });
       let marker = targetMarkers.get(device.deviceId);
       if (!marker) {
-        const icon = L.divIcon({
-          className: '',
-          html: '<span class="gps-device-marker"><i class="fas fa-location-dot"></i></span>',
-          iconSize: [36, 36],
-          iconAnchor: [18, 30],
-        });
         marker = L.marker(position, { icon, title: device.animalName || device.deviceId }).addTo(targetMap);
+        marker.options.simulatedOffset = simulatedOffset;
         marker.on('click', () => selectDevice(device.deviceId));
         targetMarkers.set(device.deviceId, marker);
       } else {
         marker.setLatLng(position);
         marker.options.title = device.animalName || device.deviceId;
+        if (marker.options.simulatedOffset !== simulatedOffset) {
+          marker.setIcon(icon);
+          marker.options.simulatedOffset = simulatedOffset;
+        }
       }
       const label = device.animalId
         ? `${device.animalName} · ${device.species}`
         : `${device.deviceId} · Unassigned`;
-      marker.bindTooltip(`${escapeHtml(label)}<br>${device.latitude.toFixed(6)}, ${device.longitude.toFixed(6)}`);
+      const locationLabel = device.isSimulatedOffset === true ? ' · Simulated location' : '';
+      marker.bindTooltip(`${escapeHtml(label + locationLabel)}<br>${device.latitude.toFixed(6)}, ${device.longitude.toFixed(6)}`);
     });
-    document.getElementById(emptyElementId).hidden = devices.some(hasRealLocation);
+    document.getElementById(emptyElementId).hidden = devices.some(hasMapLocation);
   }
 
   function renderMapMarkers() {
@@ -598,7 +623,6 @@
       lists.forEach((list) => renderHistoryRows(list, points, 'No GPS history has been recorded for this device.'));
 
       const mappedPoints = points.filter((point) =>
-        point.isSimulatedOffset !== true &&
         Number.isFinite(point.latitude) &&
         Number.isFinite(point.longitude));
       if (map && mappedPoints.length > 1) {
@@ -632,7 +656,7 @@
     }
     renderDeviceDetails(device);
     renderHistory(deviceId);
-    if (map && hasRealLocation(device)) {
+    if (map && hasMapLocation(device)) {
       map.setView([device.latitude, device.longitude], Math.max(map.getZoom(), 15));
       markers.get(deviceId)?.openTooltip();
     }
@@ -659,11 +683,15 @@
     if (refreshInProgress) return;
     refreshInProgress = true;
     try {
-      const deviceResult = await requestJson('/api/gps/devices');
-      if (!Array.isArray(deviceResult.items)) {
-        throw new Error('GPS API response must contain an items array.');
+      const [deviceResult, animalResult] = await Promise.all([
+        requestJson('/api/gps/devices'),
+        requestJson('/api/gps/animals'),
+      ]);
+      if (!Array.isArray(deviceResult.items) || !Array.isArray(animalResult.items)) {
+        throw new Error('GPS API responses must contain items arrays.');
       }
       devices = deviceResult.items;
+      animals = animalResult.items;
       setApiStatus(true);
       renderAll();
       if (!quiet) showToast('GPS device data refreshed.', 'success');
@@ -677,55 +705,109 @@
     }
   }
 
-  function openAssignment(deviceId) {
-    const device = devices.find((item) => item.deviceId === deviceId);
-    if (!device) return;
-    selectedDeviceId = deviceId;
-    document.getElementById('assignmentDeviceLabel').textContent = `GPS device: ${device.deviceId}`;
-    document.getElementById('assignedAnimalId').value = device.animalId || '';
-    document.getElementById('assignedAnimalName').value = device.animalName || '';
-    document.getElementById('assignedSpecies').value = device.species || '';
-    document.getElementById('assignedBreed').value = device.breed || '';
-    document.getElementById('assignedGender').value = device.gender || '';
-    document.getElementById('assignedAge').value = device.age ?? '';
-    document.getElementById('assignedWeight').value = device.weight ?? '';
+  function renderAnimalOptions(selectedAnimalId = '__new__') {
+    const select = document.getElementById('assignedAnimalSelect');
+    select.replaceChildren(new Option('Create new animal', '__new__'));
+    animals.forEach((animal) => {
+      select.add(new Option(`${animal.animalName} · ${animal.animalId}`, animal.animalId));
+    });
+    if (selectedAnimalId && !animals.some((animal) => animal.animalId === selectedAnimalId)) {
+      const deviceAnimal = devices.find((device) => device.animalId === selectedAnimalId);
+      if (deviceAnimal) {
+        select.add(new Option(`${deviceAnimal.animalName} · ${deviceAnimal.animalId}`, deviceAnimal.animalId));
+      }
+    }
+    select.value = selectedAnimalId || '__new__';
+  }
+
+  function setAnimalFormValues(animal = null) {
+    const idInput = document.getElementById('assignedAnimalId');
+    const idGroup = document.getElementById('assignedAnimalIdGroup');
+    idGroup.hidden = Boolean(animal);
+    idInput.required = !animal;
+    idInput.disabled = Boolean(animal);
+    idInput.value = '';
+    document.getElementById('assignedAnimalName').value = animal?.animalName || '';
+    document.getElementById('assignedSpecies').value = animal?.species || '';
+    document.getElementById('assignedBreed').value = animal?.breed || '';
+    document.getElementById('assignedGender').value = animal?.gender || '';
+    document.getElementById('assignedAge').value = animal?.age ?? '';
+    document.getElementById('assignedWeight').value = animal?.weight ?? '';
     document.getElementById('assignedImageUrl').value =
-      typeof device.imageUrl === 'string' && !device.imageUrl.startsWith('data:') ? device.imageUrl : '';
-    selectedImageData = device.imageUrl?.startsWith('data:image/') ? device.imageUrl : '';
+      typeof animal?.imageUrl === 'string' && !animal.imageUrl.startsWith('data:')
+        ? animal.imageUrl : '';
+    selectedImageData = animal?.imageUrl?.startsWith('data:image/') ? animal.imageUrl : '';
     const preview = document.getElementById('assignedImagePreview');
-    const imageSource = selectedImageData || device.imageUrl || '';
+    const imageSource = selectedImageData || animal?.imageUrl || '';
     preview.src = imageSource;
     preview.hidden = !imageSource;
     document.getElementById('assignedImageFile').value = '';
+  }
+
+  function handleAnimalSelection() {
+    const animalId = document.getElementById('assignedAnimalSelect').value;
+    const animal = animals.find((item) => item.animalId === animalId);
+    setAnimalFormValues(animal || null);
+  }
+
+  function openAssignment(deviceId) {
+    const device = devices.find((item) => item.deviceId === deviceId);
+    if (!device) return;
+    assignmentDeviceId = deviceId;
+    selectedDeviceId = deviceId;
+    document.getElementById('assignmentTitle').textContent = 'Assign Animal to GPS Device';
+    document.getElementById('assignmentDeviceLabel').textContent = `GPS device: ${device.deviceId}`;
+    const select = document.getElementById('assignedAnimalSelect');
+    select.disabled = false;
+    renderAnimalOptions(device.animalId || '__new__');
+    handleAnimalSelection();
+    document.getElementById('animalAssignmentModal').classList.add('open');
+  }
+
+  function openAnimalEditor(animalId) {
+    const animal = animals.find((item) => item.animalId === animalId);
+    if (!animal) return;
+    assignmentDeviceId = null;
+    document.getElementById('assignmentTitle').textContent = 'Edit Animal Record';
+    document.getElementById('assignmentDeviceLabel').textContent =
+      animal.deviceIds.length ? `Linked GPS devices: ${animal.deviceIds.join(', ')}` : 'This animal is not currently linked to a GPS device.';
+    const select = document.getElementById('assignedAnimalSelect');
+    renderAnimalOptions(animalId);
+    select.disabled = true;
+    setAnimalFormValues(animal);
     document.getElementById('animalAssignmentModal').classList.add('open');
   }
 
   async function saveAssignment(event) {
     event.preventDefault();
     const button = document.getElementById('saveAnimalAssignment');
-    const deviceId = selectedDeviceId;
-    if (!deviceId) return;
+    const selectedAnimalId = document.getElementById('assignedAnimalSelect').value;
     const payload = {
-      animalId: document.getElementById('assignedAnimalId').value.trim(),
+      animalId: selectedAnimalId === '__new__'
+        ? document.getElementById('assignedAnimalId').value.trim()
+        : selectedAnimalId,
       animalName: document.getElementById('assignedAnimalName').value.trim(),
-      species: document.getElementById('assignedSpecies').value.trim(),
+      species: document.getElementById('assignedSpecies').value,
       breed: document.getElementById('assignedBreed').value.trim(),
-      gender: document.getElementById('assignedGender').value.trim(),
+      gender: document.getElementById('assignedGender').value,
       age: document.getElementById('assignedAge').value === '' ? null : Number(document.getElementById('assignedAge').value),
       weight: document.getElementById('assignedWeight').value === '' ? null : Number(document.getElementById('assignedWeight').value),
       imageUrl: selectedImageData || document.getElementById('assignedImageUrl').value.trim(),
     };
     button.disabled = true;
     try {
-      const device = await requestJson(`/api/gps/devices/${encodeURIComponent(deviceId)}/assign`, {
+      const path = assignmentDeviceId
+        ? `/api/gps/devices/${encodeURIComponent(assignmentDeviceId)}/assign`
+        : `/api/gps/animals/${encodeURIComponent(payload.animalId)}`;
+      await requestJson(path, {
         method: 'PUT',
         body: JSON.stringify(payload),
       });
-      devices = devices.map((item) => item.deviceId === device.deviceId ? device : item);
       document.getElementById('animalAssignmentModal').classList.remove('open');
-      renderAll();
-      renderHistory(deviceId);
-      showToast(`Animal details saved for ${deviceId}.`, 'success');
+      await refreshDevices({ quiet: true });
+      showToast(assignmentDeviceId
+        ? `Animal saved for ${assignmentDeviceId}.`
+        : 'Animal record updated.', 'success');
     } catch (error) {
       console.error('GPS animal assignment failed:', error);
       showToast(error.message || 'Unable to save animal details.', 'warning');
@@ -734,10 +816,105 @@
     }
   }
 
+  async function deleteGpsDevice(deviceId) {
+    const device = devices.find((item) => item.deviceId === deviceId);
+    if (!device || !window.confirm(
+      `Permanently delete GPS device ${deviceId} and all of its recorded route history? This cannot be undone.`,
+    )) return;
+    try {
+      await requestJson(`/api/gps/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' });
+      if (selectedDeviceId === deviceId) selectedDeviceId = null;
+      await refreshDevices({ quiet: true });
+      showToast(`GPS device ${deviceId} and its history were deleted.`, 'success');
+    } catch (error) {
+      console.error('GPS device deletion failed:', error);
+      showToast(error.message || 'Unable to delete GPS device.', 'warning');
+    }
+  }
+
+  async function deleteAnimalRecord(animalId) {
+    const animal = animals.find((item) => item.animalId === animalId);
+    if (!animal || !window.confirm(
+      `Delete ${animal.animalName} (${animalId})? Its assignments will be cleared, but GPS devices and their history will remain.`,
+    )) return;
+    try {
+      await requestJson(`/api/gps/animals/${encodeURIComponent(animalId)}`, { method: 'DELETE' });
+      await refreshDevices({ quiet: true });
+      showToast(`Animal ${animalId} was deleted. GPS devices and history were kept.`, 'success');
+    } catch (error) {
+      console.error('Animal deletion failed:', error);
+      showToast(error.message || 'Unable to delete animal.', 'warning');
+    }
+  }
+
+  function csvCell(value) {
+    let text = value === null || value === undefined ? '' : String(value);
+    if (typeof value === 'string' && /^[\t\r ]*[=+\-@]/.test(text)) text = `'${text}`;
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+
+  function downloadReport() {
+    const liveSpeeds = devices
+      .filter((device) => device.status === 'online' && device.isSimulatedOffset !== true)
+      .map((device) => device.speed)
+      .filter((speed) => Number.isFinite(speed) && speed >= 0);
+    const assignedAnimalCount = new Set(
+      devices.filter((device) => device.animalId).map((device) => device.animalId),
+    ).size;
+    const averageSpeed = liveSpeeds.length
+      ? liveSpeeds.reduce((sum, speed) => sum + speed, 0) / liveSpeeds.length
+      : '';
+    const rows = [
+      ['WIS GPS Telemetry Report'],
+      ['Generated at', new Date().toISOString()],
+      ['GPS devices', devices.length],
+      ['Registered animals', animals.length],
+      ['Assigned animals', assignedAnimalCount],
+      ['Online devices', devices.filter((device) => device.status === 'online').length],
+      ['Recent fixes (5 minutes)', devices.filter(isRecent).length],
+      ['Low battery devices (≤20%)', devices.filter((device) => Number.isFinite(device.battery) && device.battery <= 20).length],
+      ['Average live speed (m/s)', averageSpeed],
+      ['Maximum live speed (m/s)', liveSpeeds.length ? Math.max(...liveSpeeds) : ''],
+      [],
+      [
+        'Device ID', 'Animal ID', 'Animal name', 'Species', 'Type', 'Battery (%)', 'Signal',
+        'Status', 'Last seen', 'Latitude', 'Longitude', 'Accuracy (m)', 'Altitude (m)',
+        'Speed (m/s)', 'Heading (degrees)', 'Simulated offset',
+      ],
+      ...devices.map((device) => [
+        device.deviceId,
+        device.animalId,
+        device.animalName,
+        device.species,
+        device.type,
+        device.battery,
+        device.signal,
+        device.status,
+        device.lastSeen,
+        device.latitude,
+        device.longitude,
+        device.accuracy,
+        device.altitude,
+        device.speed,
+        device.heading,
+        device.isSimulatedOffset,
+      ]),
+    ];
+    const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}`;
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `wis-telemetry-report-${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
   function locateDevice(deviceId) {
     const device = devices.find((item) => item.deviceId === deviceId);
-    if (!device || !hasRealLocation(device)) {
-      showToast('No real GPS fix is available for this device.', 'info');
+    if (!device || !hasMapLocation(device)) {
+      showToast('No GPS coordinates are available for this device.', 'info');
       return;
     }
     document.querySelector('.nav-item[data-page="map"]').click();
@@ -793,6 +970,9 @@
     if (!button) return;
     if (button.dataset.action === 'assign') openAssignment(button.dataset.deviceId);
     if (button.dataset.action === 'locate') locateDevice(button.dataset.deviceId);
+    if (button.dataset.action === 'edit-animal') openAnimalEditor(button.dataset.animalId);
+    if (button.dataset.action === 'delete-animal') deleteAnimalRecord(button.dataset.animalId);
+    if (button.dataset.action === 'delete-device') deleteGpsDevice(button.dataset.deviceId);
   });
 
   document.querySelectorAll('[data-close="animalAssignmentModal"]').forEach((button) => {
@@ -802,6 +982,7 @@
     if (event.target.id === 'animalAssignmentModal') event.currentTarget.classList.remove('open');
   });
   document.getElementById('animalAssignmentForm').addEventListener('submit', saveAssignment);
+  document.getElementById('assignedAnimalSelect').addEventListener('change', handleAnimalSelection);
 
   document.getElementById('assignedImageFile').addEventListener('change', (event) => {
     const file = event.target.files[0];
@@ -824,8 +1005,9 @@
   document.getElementById('assignedImageUrl').addEventListener('input', () => { selectedImageData = ''; });
   document.getElementById('refreshGpsBtn').addEventListener('click', () => refreshDevices());
   document.getElementById('refreshDevicesBtn').addEventListener('click', () => refreshDevices());
-  document.getElementById('fitGpsMapBtn').addEventListener('click', fitMapToRealFixes);
-  document.getElementById('fitGpsMapFullBtn').addEventListener('click', () => fitMapToRealFixes(fullMap));
+  document.getElementById('downloadReportBtn').addEventListener('click', downloadReport);
+  document.getElementById('fitGpsMapBtn').addEventListener('click', fitMapToAllDevices);
+  document.getElementById('fitGpsMapFullBtn').addEventListener('click', () => fitMapToAllDevices(fullMap));
   document.getElementById('gpsHistoryDevice').addEventListener('change', (event) => {
     selectedDeviceId = event.target.value || null;
     renderHistory(selectedDeviceId);

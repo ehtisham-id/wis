@@ -15,6 +15,10 @@ router.use((req, res, next) => {
 router.get('/health', asyncHandler(healthController.getStatus));
 router.post('/gps/location', asyncHandler(gpsController.receiveTelemetry));
 router.use(requireAdmin);
+router.get('/gps/animals', asyncHandler(gpsController.listAnimals));
+router.put('/gps/animals/:animalId', asyncHandler(gpsController.updateAnimal));
+router.delete('/gps/animals/:animalId', asyncHandler(gpsController.deleteAnimal));
+router.delete('/gps/devices/:deviceId', asyncHandler(gpsController.deleteDevice));
 router.get('/gps/devices', asyncHandler(gpsController.listDevices));
 router.get('/gps/locations', asyncHandler(gpsController.listDevices));
 router.put('/gps/devices/:deviceId/assign', asyncHandler(gpsController.assignAnimal));

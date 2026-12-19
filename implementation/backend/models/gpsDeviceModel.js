@@ -75,6 +75,40 @@ async function assignAnimal(deviceId, assignment) {
   return findById(deviceId);
 }
 
+function updateAnimalAssignments(animal) {
+  devices.forEach((device) => {
+    if (device.animalId === animal.animalId) {
+      devices.set(device.deviceId, { ...device, ...animal });
+    }
+  });
+}
+
+function clearAnimalAssignmentsFromCache(animalId) {
+  const fields = ['animalId', 'animalName', 'species', 'breed', 'gender', 'age', 'weight', 'imageUrl'];
+  devices.forEach((device) => {
+    if (device.animalId === animalId) {
+      const unassigned = { ...device };
+      fields.forEach((field) => delete unassigned[field]);
+      devices.set(device.deviceId, unassigned);
+    }
+  });
+}
+
+async function clearAnimalAssignments(animalId) {
+  await documentDb.clearGpsAnimalAssignments(animalId);
+  clearAnimalAssignmentsFromCache(animalId);
+}
+
+async function deleteDevice(deviceId) {
+  const device = devices.get(deviceId);
+  if (!device) return null;
+  const deleted = await documentDb.deleteGpsDeviceAndHistory(deviceId);
+  if (!deleted) return null;
+  devices.delete(deviceId);
+  locationHistory.delete(deviceId);
+  return { ...device };
+}
+
 async function findHistory(deviceId, limit = 500) {
   const persisted = await documentDb.findGpsHistory(deviceId, limit);
   const points = persisted || locationHistory.get(deviceId) || [];
@@ -119,6 +153,8 @@ function toApiDevice(device) {
 
 module.exports = {
   assignAnimal,
+  clearAnimalAssignments,
+  deleteDevice,
   findAll,
   findById,
   findHistory,
@@ -126,4 +162,5 @@ module.exports = {
   markStaleDevicesOffline,
   saveTelemetry,
   toApiDevice,
+  updateAnimalAssignments,
 };

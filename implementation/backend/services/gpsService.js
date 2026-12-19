@@ -1,7 +1,9 @@
 const ApiError = require('../exceptions/ApiError');
 const gpsDeviceModel = require('../models/gpsDeviceModel');
+const animalModel = require('../models/animalModel');
 const gpsStatisticsService = require('./gpsStatisticsService');
 const { logEvent } = require('./eventLogger');
+const { genders, species } = require('../constants/animalOptions');
 
 const telemetryFields = [
   'deviceId', 'type', 'battery', 'signal', 'status', 'lastSeen', 'latitude',
@@ -87,15 +89,25 @@ function validateTelemetry(body) {
 function validateAssignment(body) {
   assertOnlyFields(body, assignmentFields);
   const animalId = requiredString(body, 'animalId');
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(animalId)) {
+    throw new ApiError(400, 'animalId contains unsupported characters', 'animalId');
+  }
   const animalName = requiredString(body, 'animalName');
-  const species = requiredString(body, 'species');
-  const assignment = { animalId, animalName, species };
+  const speciesValue = requiredString(body, 'species', 80);
+  if (!species.includes(speciesValue)) {
+    throw new ApiError(400, 'species must be selected from the supported species list', 'species');
+  }
+  const assignment = { animalId, animalName, species: speciesValue };
 
   if (body.breed !== undefined) {
     assignment.breed = body.breed === null || body.breed === '' ? null : requiredString(body, 'breed');
   }
   if (body.gender !== undefined) {
-    assignment.gender = body.gender === null || body.gender === '' ? null : requiredString(body, 'gender', 30);
+    const gender = body.gender === null || body.gender === '' ? null : requiredString(body, 'gender', 30);
+    if (gender !== null && !genders.includes(gender)) {
+      throw new ApiError(400, 'gender must be Female, Male, or Unknown', 'gender');
+    }
+    assignment.gender = gender;
   }
   if (body.age !== undefined) {
     assignment.age = body.age === null ? null : requiredNumber(body, 'age', 0, 100, true);
@@ -132,6 +144,8 @@ async function saveTelemetry(body) {
 async function assignAnimal(deviceId, body) {
   if (typeof deviceId !== 'string' || !deviceId.trim()) throw new ApiError(400, 'deviceId is required', 'deviceId');
   const assignment = validateAssignment(body);
+  if (!gpsDeviceModel.findById(deviceId)) throw new ApiError(404, 'GPS device has not sent telemetry yet', 'deviceId');
+  await animalModel.upsert(assignment);
   const device = await gpsDeviceModel.assignAnimal(deviceId, assignment);
   if (!device) throw new ApiError(404, 'GPS device has not sent telemetry yet', 'deviceId');
   logEvent('info', 'gps.animal.assignment.updated', {
@@ -139,6 +153,38 @@ async function assignAnimal(deviceId, body) {
     animalId: assignment.animalId,
   });
   return gpsDeviceModel.toApiDevice(device);
+}
+
+function listAnimals() {
+  const items = animalModel.findAll();
+  return { items, total: items.length };
+}
+
+async function updateAnimal(animalId, body) {
+  if (typeof animalId !== 'string' || !animalId.trim()) {
+    throw new ApiError(400, 'animalId is required', 'animalId');
+  }
+  const assignment = validateAssignment(body);
+  if (assignment.animalId !== animalId) {
+    throw new ApiError(400, 'animalId cannot be changed through this endpoint', 'animalId');
+  }
+  const animal = await animalModel.update(animalId, assignment);
+  if (!animal) throw new ApiError(404, 'Animal not found', 'animalId');
+  return animal;
+}
+
+async function deleteAnimal(animalId) {
+  const animal = await animalModel.remove(animalId);
+  if (!animal) throw new ApiError(404, 'Animal not found', 'animalId');
+  logEvent('info', 'gps.animal.deleted', { animalId });
+  return { deleted: true, animalId };
+}
+
+async function deleteDevice(deviceId) {
+  const device = await gpsDeviceModel.deleteDevice(deviceId);
+  if (!device) throw new ApiError(404, 'GPS device not found', 'deviceId');
+  logEvent('info', 'gps.device.deleted', { deviceId });
+  return { deleted: true, deviceId };
 }
 
 function listDevices() {
@@ -162,4 +208,13 @@ async function getHistory(deviceId, query) {
   };
 }
 
-module.exports = { assignAnimal, getHistory, listDevices, saveTelemetry };
+module.exports = {
+  assignAnimal,
+  deleteAnimal,
+  deleteDevice,
+  getHistory,
+  listAnimals,
+  listDevices,
+  saveTelemetry,
+  updateAnimal,
+};

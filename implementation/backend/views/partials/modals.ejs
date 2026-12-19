@@ -1,26 +1,29 @@
 <div class="modal-overlay" id="animalAssignmentModal" aria-hidden="true">
   <div class="modal gps-assignment-modal" role="dialog" aria-modal="true" aria-labelledby="assignmentTitle">
     <div class="modal-header">
-      <h3 id="assignmentTitle"><i class="fas fa-paw" style="color:#4ade80; margin-right:0.5rem;"></i>Assign Animal to GPS Device</h3>
+      <h3><i class="fas fa-paw" style="color:#4ade80; margin-right:0.5rem;"></i><span id="assignmentTitle">Assign Animal to GPS Device</span></h3>
       <button class="modal-close" type="button" data-close="animalAssignmentModal" aria-label="Close"><i class="fas fa-times"></i></button>
     </div>
     <form id="animalAssignmentForm">
       <div class="modal-body">
         <p class="form-help" id="assignmentDeviceLabel"></p>
         <div class="form-row">
-          <div class="form-group"><label class="form-label" for="assignedAnimalId">Animal ID</label><input class="form-input" id="assignedAnimalId" name="animalId" maxlength="100" required></div>
+          <div class="form-group"><label class="form-label" for="assignedAnimalSelect">Animal</label><select class="form-select" id="assignedAnimalSelect" required><option value="__new__">Create new animal</option></select></div>
+          <div class="form-group" id="assignedAnimalIdGroup"><label class="form-label" for="assignedAnimalId">New animal ID</label><input class="form-input" id="assignedAnimalId" name="animalId" maxlength="100" pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,99}" title="Use letters, numbers, periods, underscores, or hyphens." required></div>
+        </div>
+        <div class="form-row">
           <div class="form-group"><label class="form-label" for="assignedAnimalName">Animal name</label><input class="form-input" id="assignedAnimalName" name="animalName" maxlength="120" required></div>
+          <div class="form-group"><label class="form-label" for="assignedSpecies">Species</label><select class="form-select" id="assignedSpecies" name="species" required><option value="">Select a species</option><% speciesOptions.forEach(function(species) { %><option value="<%= species %>"><%= species %></option><% }); %></select></div>
         </div>
         <div class="form-row">
-          <div class="form-group"><label class="form-label" for="assignedSpecies">Species</label><input class="form-input" id="assignedSpecies" name="species" maxlength="120" required></div>
           <div class="form-group"><label class="form-label" for="assignedBreed">Breed / type</label><input class="form-input" id="assignedBreed" name="breed" maxlength="120"></div>
+          <div class="form-group"><label class="form-label" for="assignedGender">Gender</label><select class="form-select" id="assignedGender" name="gender"><option value="">Not specified</option><option>Female</option><option>Male</option><option>Unknown</option></select></div>
         </div>
         <div class="form-row">
-          <div class="form-group"><label class="form-label" for="assignedGender">Gender</label><input class="form-input" id="assignedGender" name="gender" maxlength="30"></div>
           <div class="form-group"><label class="form-label" for="assignedAge">Age (years)</label><input class="form-input" id="assignedAge" name="age" type="number" min="0" max="100" step="1"></div>
           <div class="form-group"><label class="form-label" for="assignedWeight">Weight (kg)</label><input class="form-input" id="assignedWeight" name="weight" type="number" min="0" max="100000" step="0.1"></div>
         </div>
-        <div class="form-group"><label class="form-label" for="assignedImageUrl">Animal image URL</label><input class="form-input" id="assignedImageUrl" name="imageUrl" type="url" placeholder="https://..."></div>
+        <div class="form-group"><label class="form-label" for="assignedImageUrl">Animal image URL or local path</label><input class="form-input" id="assignedImageUrl" name="imageUrl" type="text" maxlength="2800000" placeholder="https://..."></div>
         <div class="form-group"><label class="form-label" for="assignedImageFile">Or upload an animal image (max 2 MB)</label><input class="form-input" id="assignedImageFile" name="imageFile" type="file" accept="image/jpeg,image/png,image/webp"></div>
         <img id="assignedImagePreview" class="gps-assignment-preview" alt="Selected animal image preview" hidden>
       </div>

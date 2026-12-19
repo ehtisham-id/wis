@@ -36,7 +36,11 @@ All endpoints are mounted under `/api`.
 | POST | `/gps/location` | Upsert telemetry for a device and append a GPS history point |
 | GET | `/gps/devices` | Admin login required; list current device telemetry and animal assignments |
 | GET | `/gps/locations` | Admin login required; return device rows for map and table clients |
+| GET | `/gps/animals` | Admin login required; list registered animal records |
 | PUT | `/gps/devices/{deviceId}/assign` | Admin login required; assign or edit animal details |
+| PUT | `/gps/animals/{animalId}` | Admin login required; edit an animal and sync its linked device records |
+| DELETE | `/gps/animals/{animalId}` | Admin login required; remove the animal and clear its device assignments while preserving GPS history |
+| DELETE | `/gps/devices/{deviceId}` | Admin login required; permanently delete a device and its GPS history |
 | GET | `/gps/devices/{deviceId}/history?limit=5000` | Admin login required; read GPS history and calculated statistics, up to 5,000 points |
 
 ### Admin login
@@ -87,13 +91,13 @@ Numeric values may be sent as JSON numbers or numeric strings. Latitude and long
 }
 ```
 
-`breed`, `gender`, `age`, `weight`, and `imageUrl` are optional and editable. `imageUrl` accepts an HTTP(S) URL, a local image path, or a PNG/JPEG/WebP data URL (maximum image size 2 MB). To clear optional fields, send an empty value or `null` as appropriate.
+`breed`, `gender`, `age`, `weight`, and `imageUrl` are optional and editable. Animal records are stored in `gps_animals`; existing assignments are migrated into the catalogue on startup. Species must be selected from the supported list in `constants/animalOptions.js`; gender is limited to Female, Male, or Unknown. `imageUrl` accepts an HTTP(S) URL, a local image path, or a PNG/JPEG/WebP data URL (maximum image size 2 MB). To clear optional fields, send an empty value or `null` as appropriate.
 
 ### Device and location responses
 
 `GET /api/gps/devices` and `GET /api/gps/locations` return `{ "items": [...], "total": n }`. Each row includes the device ID, assigned animal or `"Unassigned"`, type, battery, signal, status, last seen, coordinates, accuracy, altitude, speed, heading, simulated-offset flag, source, and editable animal details. Device records and route history are stored in the `gps_devices` and `gps_locations` collections.
 
-The history response includes `statistics` calculated from the returned recorded fixes: real-fix count, route distance in meters, average and maximum reported speed in meters per second, speed sample count, and elapsed duration in seconds. Simulated-offset fixes are excluded. The dashboard plots recorded speed over time, shows route statistics, and displays current device speed; all values are derived from actual received telemetry and stored history.
+The history response includes `statistics` calculated from the returned recorded fixes: real-fix count, route distance in meters, average and maximum reported speed in meters per second, speed sample count, and elapsed duration in seconds. Simulated-offset fixes are excluded from statistics. Map views include every device with coordinates, including simulated offsets, which are marked as simulated in the tooltip and with an orange marker. Devices with no coordinates are not placed at fabricated locations. The dashboard plots recorded speed over time, shows route statistics, and displays current device speed; the Reports view can download a CSV snapshot of current telemetry and summary counts.
 
 The dashboard refreshes device data every five seconds and provides live Animal Information, GPS Devices, Route History, and telemetry Reports views. Devices are marked offline 30 seconds after the last telemetry was received; this state is persisted in DocumentDB. Counts and species summaries are derived from current device assignments; no demo wildlife or simulated data is shown. No simulator is started.
 
@@ -108,7 +112,7 @@ backend/
 │   └── documentDb.js  # Azure connection, indexes, and persistence
 ├── exceptions/        # API error type
 ├── middleware/        # CORS, admin authorization, async, and error handling
-├── models/            # Admin account, GPS device, and history models
+├── models/            # Admin account, animal registry, GPS device, and history models
 ├── public/
 │   ├── images/
 │   ├── scripts/gps-dashboard.js

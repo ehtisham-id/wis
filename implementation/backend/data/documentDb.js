@@ -26,12 +26,46 @@ async function connectAndInitializeGps() {
 
     await database.collection('gps_devices').createIndex({ deviceId: 1 }, { unique: true });
     await database.collection('gps_locations').createIndex({ deviceId: 1, lastSeen: -1 });
-    const gpsDevices = await database.collection('gps_devices').find({}).toArray();
+    const gpsAnimals = database.collection('gps_animals');
+    await gpsAnimals.createIndex({ animalId: 1 }, { unique: true });
+    const gpsDeviceCollection = database.collection('gps_devices');
+    let gpsDevices = await gpsDeviceCollection.find({}).toArray();
+    for (const device of gpsDevices) {
+      if (!device.animalId) continue;
+      const animal = {
+        animalId: device.animalId,
+        animalName: device.animalName,
+        species: device.species,
+        breed: device.breed,
+        gender: device.gender,
+        age: device.age,
+        weight: device.weight,
+        imageUrl: device.imageUrl,
+      };
+      Object.keys(animal).forEach((field) => {
+        if (animal[field] === undefined) delete animal[field];
+      });
+      await gpsAnimals.updateOne(
+        { animalId: animal.animalId },
+        { $setOnInsert: animal },
+        { upsert: true },
+      );
+    }
+    const savedAnimals = await gpsAnimals.find({}).toArray();
+    for (const { _id, ...animal } of savedAnimals) {
+      await gpsDeviceCollection.updateMany(
+        { animalId: animal.animalId },
+        { $set: animal },
+      );
+    }
+    gpsDevices = await gpsDeviceCollection.find({}).toArray();
     const gpsDeviceModel = require('../models/gpsDeviceModel');
     await gpsDeviceModel.loadFromDatabase(
       gpsDevices.map(({ _id, ...device }) => device),
       [],
     );
+    const animalModel = require('../models/animalModel');
+    await animalModel.loadFromDatabase(savedAnimals.map(({ _id, ...animal }) => animal));
   } catch (error) {
     database = null;
     await client.close();
@@ -66,6 +100,55 @@ async function updateGpsAssignment(deviceId, assignment) {
   if (!device) throw new Error(`The GPS device ${deviceId} could not be read after assignment.`);
   const { _id, ...fields } = device;
   return fields;
+}
+
+async function upsertGpsAnimal(animal) {
+  if (!database) return { ...animal };
+  await database.collection('gps_animals').updateOne(
+    { animalId: animal.animalId },
+    { $set: animal },
+    { upsert: true },
+  );
+  await database.collection('gps_devices').updateMany(
+    { animalId: animal.animalId },
+    { $set: animal },
+  );
+  const saved = await database.collection('gps_animals').findOne({ animalId: animal.animalId });
+  if (!saved) throw new Error(`Animal ${animal.animalId} could not be read after save.`);
+  const { _id, ...fields } = saved;
+  return fields;
+}
+
+async function clearGpsAnimalAssignments(animalId) {
+  if (!database) return;
+  await database.collection('gps_devices').updateMany(
+    { animalId },
+    {
+      $unset: {
+        animalId: '',
+        animalName: '',
+        species: '',
+        breed: '',
+        gender: '',
+        age: '',
+        weight: '',
+        imageUrl: '',
+      },
+    },
+  );
+}
+
+async function deleteGpsAnimal(animalId) {
+  if (!database) return true;
+  const result = await database.collection('gps_animals').deleteOne({ animalId });
+  return result.deletedCount === 1;
+}
+
+async function deleteGpsDeviceAndHistory(deviceId) {
+  if (!database) return true;
+  await database.collection('gps_locations').deleteMany({ deviceId });
+  const result = await database.collection('gps_devices').deleteOne({ deviceId });
+  return result.deletedCount === 1;
 }
 
 async function markGpsDevicesOffline(deviceIds, lastSeenBefore) {
@@ -140,11 +223,15 @@ module.exports = {
   close,
   connectAndInitializeGps,
   createInitialAdmin,
+  clearGpsAnimalAssignments,
+  deleteGpsAnimal,
+  deleteGpsDeviceAndHistory,
   findAdminByEmail,
   findInitialAdmin,
   findGpsHistory,
   getDatabase,
   markGpsDevicesOffline,
+  upsertGpsAnimal,
   updateGpsAssignment,
   upsertGpsTelemetry,
 };
