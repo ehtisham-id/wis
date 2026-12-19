@@ -1,10 +1,10 @@
-# WIS Backend
+# WIS GPS Backend
 
-The WIS backend is a Node.js and Express application that serves the wildlife dashboard with EJS and exposes a JSON API under `/api`. It uses Azure DocumentDB (MongoDB-compatible) for persistence, loads existing records at startup, seeds empty collections, and runs a background animal simulator whose changes are persisted.
+This Express application serves the WIS GPS dashboard and stores device telemetry, animal assignments, and GPS route history in Azure DocumentDB (MongoDB-compatible). It does not seed wildlife, devices, dashboard activity, or simulated locations. Devices first appear after sending a valid GPS fix.
 
 ## Requirements and startup
 
-Requires Node.js 22.x and npm.
+Requires Node.js 22.x and npm. Set `AZURE_DOCUMENT_DB` to the MongoDB-compatible Azure DocumentDB connection string and optionally set `AZURE_DOCUMENT_DB_NAME` (defaults to `wis`).
 
 ```powershell
 cd implementation\backend
@@ -12,14 +12,7 @@ npm install
 npm start
 ```
 
-Create `implementation/backend/.env` with the Azure DocumentDB MongoDB connection string:
-
-```text
-AZURE_DOCUMENT_DB=<Azure DocumentDB MongoDB connection string>
-AZURE_DOCUMENT_DB_NAME=wis
-```
-
-`AZURE_DOCUMENT_DB_NAME` is optional and defaults to `wis`. The application connects and initializes collections before listening on `http://localhost:3000` by default. Set `PORT` to use a different port. Startup fails explicitly if the connection string is missing or the database is unreachable, and reports the underlying connection error. The tests use in-memory models and do not require Azure.
+The server initializes indexes for `gps_devices` and `gps_locations` before listening on port 3000. Set `PORT` to use another port. Startup reports an error and exits if the database connection cannot be established. The tests use the in-memory model and do not require Azure.
 
 Run the tests with:
 
@@ -27,105 +20,89 @@ Run the tests with:
 npm test
 ```
 
+## GPS API
+
+All endpoints are mounted under `/api`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health` | Service health |
+| POST | `/gps/location` | Upsert telemetry for a device and append a GPS history point |
+| GET | `/gps/devices` | List devices and their current telemetry and animal assignment |
+| GET | `/gps/locations` | Return the device/telemetry rows for map and table clients |
+| PUT | `/gps/devices/{deviceId}/assign` | Assign or edit animal details for a device |
+| GET | `/gps/devices/{deviceId}/history?limit=500` | Read recorded GPS history, up to 5,000 points |
+
+### Submit telemetry
+
+`POST /api/gps/location` accepts only device telemetry. Animal fields are rejected; assignment data must be changed through the dashboard or assignment endpoint.
+
+```json
+{
+  "deviceId": "WIS-MOB-4821",
+  "type": "Mobile Beacon",
+  "battery": 87,
+  "signal": "Strong",
+  "status": "online",
+  "lastSeen": "2026-12-19T07:18:00Z",
+  "latitude": 12.971599,
+  "longitude": 77.594563,
+  "accuracy": 5.0,
+  "altitude": 920.0,
+  "speed": 0.6,
+  "heading": 140.0,
+  "isSimulatedOffset": false,
+  "source": "android_wis_gps"
+}
+```
+
+Telemetry is upserted by `deviceId`. The upsert changes telemetry fields only and preserves any dashboard assignment. Every accepted fix is appended to `gps_locations` for history.
+
+### Assign or edit an animal
+
+`PUT /api/gps/devices/{deviceId}/assign` requires a device that has sent telemetry:
+
+```json
+{
+  "animalId": "WIS-TGR-4821",
+  "animalName": "Shera-4821",
+  "species": "Tiger",
+  "breed": "Bengal tiger",
+  "gender": "Female",
+  "age": 6,
+  "weight": 122.5,
+  "imageUrl": "https://example.org/shera.jpg"
+}
+```
+
+`breed`, `gender`, `age`, `weight`, and `imageUrl` are optional and editable. `imageUrl` accepts an HTTP(S) URL, a local image path, or a PNG/JPEG/WebP data URL (maximum image size 2 MB). To clear optional fields, send an empty value or `null` as appropriate.
+
+### Device and location responses
+
+`GET /api/gps/devices` and `GET /api/gps/locations` return `{ "items": [...], "total": n }`. Each row includes the device ID, assigned animal or `"Unassigned"`, type, battery, signal, status, last seen, coordinates, accuracy, altitude, speed, heading, simulated-offset flag, source, and editable animal details. Device records and route history are stored in the `gps_devices` and `gps_locations` collections.
+
+The dashboard refreshes device data every five seconds, displays only received GPS fixes, excludes fixes marked `isSimulatedOffset: true` from the map, and provides a per-device route-history view. No simulator is started.
+
 ## Project layout
 
 ```text
 backend/
 ├── app.js
-├── bin/www
-├── controllers/       # API request handlers
+├── index.js
+├── controllers/       # GPS and health request handlers
 ├── data/
-│   ├── documentDb.js  # Azure DocumentDB connection, seed/load, and writes
-│   └── store.js       # initial seed records
+│   └── documentDb.js  # Azure connection, indexes, and GPS persistence
 ├── exceptions/        # API error type
-├── middleware/       # CORS, API 404, and error handling
-├── models/            # model access with in-memory cache
+├── middleware/        # CORS, async handling, and API error handling
+├── models/            # GPS device and history model
 ├── public/
 │   ├── images/
-│   ├── index.js       # API data loading and refresh
-│   ├── scripts/       # dashboard interactions
-│   └── stylesheets/
-├── routes/            # server-rendered pages and /api routes
-├── services/          # validation, domain logic, simulation
+│   ├── scripts/gps-dashboard.js
+│   └── stylesheets/dashboard.css
+├── routes/            # Dashboard and GPS API routes
+├── services/          # GPS validation and domain operations
 ├── tests/
-└── views/
-    ├── index.ejs
-    ├── pages/         # dashboard sections
-    └── partials/      # shared head, header, sidebar, and modals
+└── views/             # Modular dashboard, device table, and assignment form
 ```
 
-The EJS dashboard is rendered at `/`. The page route passes current animals, incidents, tasks, devices, users, zones, analytics, and simulation status to the view. Browser code refreshes those records from the API while the app is running.
-
-## API routes
-
-All endpoints below are mounted under `/api`.
-
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/health` | API status |
-| GET, POST | `/animals` | List/filter animals; create an animal |
-| GET | `/animals/:id` | Animal details |
-| GET | `/animals/:id/history` | GPS points and route summary |
-| GET | `/locations` | List the Dog, Cat, and Cow GPS trackers and their latest fixes |
-| GET | `/location` | Read the latest GPS fix |
-| POST | `/location` or `/location/:deviceId` | Send a GPS fix for DOG-001, CAT-001, or COW-001 |
-| GET | `/observations` | Generated sensor observation series |
-| GET | `/alerts` | List/filter incidents |
-| POST | `/incidents` | Create an incident |
-| PATCH | `/incidents/:id` | Resolve an incident |
-| GET | `/analytics` | Aggregate animal and activity metrics |
-| GET, PATCH | `/simulation` | Read or change simulator state |
-| GET, POST | `/tasks` | List or create tasks |
-| PATCH | `/tasks/:id` | Update task completion |
-| GET, POST | `/devices` | List or register devices |
-| GET, POST | `/users` | List or create users |
-| GET, POST | `/zones` | List or create zones |
-
-Animal list filters are `species`, `health`, `zoneId`, and `search`; pagination uses `limit` and `cursor`. Animal history and observations accept `from` and `to` date filters. Observations also accept `animalId` and `metric` (`temp`, `hr`, or `movement`). Alerts accept `status` (`Open` or `Resolved`).
-
-### Live GPS endpoints
-
-The three GPS trackers are Dog (`DOG-001`), Cat (`CAT-001`), and Cow (`COW-001`). Each device should send its fixes to its own endpoint:
-
-```http
-POST /api/location/DOG-001
-Content-Type: application/json
-
-{
-  "latitude": 31.5497,
-  "longitude": 74.3436,
-  "accuracy": 8.2,
-  "timestamp": "2026-12-17T10:00:00Z"
-}
-```
-
-`latitude` and `longitude` are required; `accuracy` and `timestamp` are optional. The same fields work with `lat`/`lng` aliases, and the device ID can be sent in the path, the `deviceId` body field, the `id` body field, the `?deviceId=` query parameter, or the `X-Device-ID` header. Unknown device IDs return `400` with the valid IDs. `GET /api/locations` returns all three trackers and their latest fixes; `GET /api/location` returns the most recent fix. GPS updates are stored per device and written to the linked animal record and history.
-
-If your collars use different IDs, update `deviceId` and `animalId` in `backend/data/mobileTrackers.js` and make sure the matching animal exists in `backend/data/store.js` (or add it there); the animal IDs must match for GPS updates to write to the animal record.
-
-List responses use `items` and `total`, except animals which also return `nextCursor`; zones return `items`. Validation errors return status `400` with an `error` and `field`, missing resources return `404`, and duplicate device IDs or user emails return `409`. Created records return `201`.
-
-## `api-structure.json` compatibility
-
-The API currently implements every resource route listed in `../prototype/api-structure.json`, including the documented list wrappers, animal history, observations, analytics, and entity creation/update operations. It is not a complete match to the contract:
-
-| Contract item | Backend status |
-|---|---|
-| Bearer-token authentication | Not implemented; API requests are currently unauthenticated |
-| User role enum (`Administrator`, `Field Officer`, `Researcher`, `Veterinarian`) | Does not match; the backend accepts `Admin`, `Data Entry Operator`, `Researcher`, `Government Official`, and `Developer` |
-| `GET /api/health` | Implemented, but not listed in the contract |
-| `PATCH /api/incidents/:id` | Implemented as incident resolution, but not listed in the contract |
-| `GET` and `PATCH /api/simulation` | Implemented, but not listed in the contract |
-| `frontendExports` | These are client-side prototype exports, not backend API endpoints |
-
-The contract currently describes a target authentication and role model that differs from the running prototype. Treat the runtime routes and validations as authoritative until the contract and implementation are intentionally reconciled.
-
-## Runtime and data
-
-The backend stores animals, zones, incidents, tasks, devices, users, and animal histories in separate DocumentDB collections. Startup inserts seed records only if the corresponding collection is empty; it then loads collection contents into the model cache. Existing database records are not overwritten by the seed data. API writes are persisted before success is returned, and animal simulation changes and movement history are written to the database.
-
-The backend requires `AZURE_DOCUMENT_DB` at startup. `AZURE_DOCUMENT_DB_NAME` optionally selects the database and defaults to `wis`. Set the DocumentDB connection string with `retryWrites=false` if your connection string supports that option; the MongoDB client is also configured with retryable writes disabled.
-
-The standalone frontend sample remains independent and uses `implementation/frontend/data/sample-data.json`. Authentication and authorization are not implemented. The prototype is not production-ready.
-
-The prototype CORS middleware allows all origins. Restrict it, and add authentication and authorization, before production use.
+Changes in this repository are local. Updating a separately hosted Azure app requires deploying this backend with its authorized deployment configuration; the production endpoint and its database are not modified by running the local test suite.

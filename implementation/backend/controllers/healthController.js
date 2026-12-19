@@ -1,5 +1,5 @@
 function getStatus(req, res) {
-  res.json({ status: 'ok', service: 'wildlife-information-system-api' });
+  res.json({ status: 'ok', service: 'wis-gps-api' });
 }
 
 module.exports = { getStatus };

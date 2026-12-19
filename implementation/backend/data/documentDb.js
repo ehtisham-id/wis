@@ -1,5 +1,4 @@
 const { MongoClient } = require('mongodb');
-const ApiError = require('../exceptions/ApiError');
 
 let client = null;
 let database = null;
@@ -8,38 +7,7 @@ function getDatabase() {
   return database;
 }
 
-async function seedAndLoadCollection(db, name, seedRecords, targetRecords, key = 'id', additiveSeedIds = []) {
-  const collection = db.collection(name);
-  await collection.createIndex({ [key]: 1 }, { unique: true });
-
-  if (await collection.countDocuments({}) === 0 && seedRecords.length) {
-    try {
-      await collection.insertMany(seedRecords, { ordered: false });
-    } catch (error) {
-      const writeErrors = error.writeErrors || [];
-      const duplicateOnly = writeErrors.length > 0
-        ? writeErrors.every((writeError) => writeError.code === 11000)
-        : error.code === 11000;
-      if (!duplicateOnly) throw error;
-    }
-  } else {
-    const additiveIds = new Set(additiveSeedIds);
-    for (const record of seedRecords) {
-      if (additiveIds.has(record[key])) {
-        await collection.updateOne(
-          { [key]: record[key] },
-          { $setOnInsert: record },
-          { upsert: true },
-        );
-      }
-    }
-  }
-
-  const records = await collection.find({}).toArray();
-  targetRecords.splice(0, targetRecords.length, ...records.map(({ _id, ...record }) => record));
-}
-
-async function connectAndSeed() {
+async function connectAndInitializeGps() {
   const connectionString = process.env.AZURE_DOCUMENT_DB;
   if (!connectionString) {
     throw new Error('AZURE_DOCUMENT_DB must contain the Azure DocumentDB MongoDB connection string.');
@@ -54,79 +22,61 @@ async function connectAndSeed() {
     await client.connect();
     database = client.db(process.env.AZURE_DOCUMENT_DB_NAME || 'wis');
 
-    const seedData = require('./store');
-    const animalModel = require('../models/animalModel');
-    await seedAndLoadCollection(database, 'animals', seedData.animals, seedData.animals, 'id', seedData.additiveSeedIds.animals);
-    await seedAndLoadCollection(database, 'zones', seedData.zones, seedData.zones, 'id', seedData.additiveSeedIds.zones);
-    await seedAndLoadCollection(database, 'incidents', seedData.incidents, seedData.incidents);
-    await seedAndLoadCollection(database, 'tasks', seedData.tasks, seedData.tasks);
-    await seedAndLoadCollection(database, 'devices', seedData.devices, seedData.devices);
-    await seedAndLoadCollection(database, 'users', seedData.users, seedData.users);
-    await database.collection('users').createIndex({ email: 1 }, { unique: true });
-    await database.collection('mobile_locations').createIndex({ id: 1 }, { unique: true });
-
-    const animalIds = seedData.animals.map((animal) => animal.id);
-    const historySeed = animalIds.map((animalId) => ({
-      animalId,
-      points: animalModel.findHistory(animalId),
-    }));
-    const historyRecords = [];
-    await seedAndLoadCollection(database, 'animal_history', historySeed, historyRecords, 'animalId', seedData.additiveSeedIds.animals);
-    animalModel.replaceHistories(historyRecords);
+    await database.collection('gps_devices').createIndex({ deviceId: 1 }, { unique: true });
+    await database.collection('gps_locations').createIndex({ deviceId: 1, lastSeen: -1 });
+    const gpsDevices = await database.collection('gps_devices').find({}).toArray();
+    const gpsDeviceModel = require('../models/gpsDeviceModel');
+    await gpsDeviceModel.loadFromDatabase(
+      gpsDevices.map(({ _id, ...device }) => device),
+      [],
+    );
   } catch (error) {
     database = null;
     await client.close();
     client = null;
-    throw new Error('Azure DocumentDB connection or seed initialization failed.', { cause: error });
+    throw new Error('Azure DocumentDB GPS initialization failed.', { cause: error });
   }
 }
 
-async function insertRecord(collectionName, record) {
-  if (!database) return;
-  try {
-    await database.collection(collectionName).insertOne(record);
-  } catch (error) {
-    if (error.code === 11000) {
-      const field = error.keyPattern?.email ? 'email' : 'id';
-      const label = field === 'email' ? 'Email is already registered' : 'Record ID already exists';
-      throw new ApiError(409, label, field);
-    }
-    throw error;
-  }
-}
-
-async function updateRecord(collectionName, id, changes) {
-  if (!database) return;
-  const result = await database.collection(collectionName).updateOne({ id }, { $set: changes });
-  if (result.matchedCount !== 1) {
-    throw new Error(`The persisted ${collectionName} record could not be found for update.`);
-  }
-}
-
-async function findRecord(collectionName, id) {
-  if (!database) return null;
-  const record = await database.collection(collectionName).findOne({ id });
-  if (!record) return null;
-  const { _id, ...fields } = record;
+async function upsertGpsTelemetry(deviceId, telemetry) {
+  if (!database) return { deviceId, ...telemetry };
+  const collection = database.collection('gps_devices');
+  const { deviceId: telemetryDeviceId, ...telemetryFields } = telemetry;
+  await collection.updateOne(
+    { deviceId },
+    { $set: telemetryFields, $setOnInsert: { deviceId: telemetryDeviceId } },
+    { upsert: true },
+  );
+  const device = await collection.findOne({ deviceId });
+  if (!device) throw new Error(`The GPS device ${deviceId} could not be read after telemetry upsert.`);
+  const { _id, ...fields } = device;
   return fields;
 }
 
-async function upsertRecord(collectionName, id, changes) {
-  if (!database) return;
-  await database.collection(collectionName).updateOne(
-    { id },
-    { $set: { ...changes, id } },
-    { upsert: true },
-  );
+async function updateGpsAssignment(deviceId, assignment) {
+  if (!database) return null;
+  const collection = database.collection('gps_devices');
+  const result = await collection.updateOne({ deviceId }, { $set: assignment });
+  if (result.matchedCount !== 1) return null;
+  const device = await collection.findOne({ deviceId });
+  if (!device) throw new Error(`The GPS device ${deviceId} could not be read after assignment.`);
+  const { _id, ...fields } = device;
+  return fields;
 }
 
-async function appendHistory(animalId, point, maxHistoryPoints) {
+async function appendGpsLocation(location) {
   if (!database) return;
-  await database.collection('animal_history').updateOne(
-    { animalId },
-    { $push: { points: { $each: [point], $slice: -maxHistoryPoints } } },
-    { upsert: true },
-  );
+  await database.collection('gps_locations').insertOne(location);
+}
+
+async function findGpsHistory(deviceId, limit) {
+  if (!database) return null;
+  const points = await database.collection('gps_locations')
+    .find({ deviceId })
+    .sort({ lastSeen: -1, _id: -1 })
+    .limit(limit)
+    .toArray();
+  return points.reverse().map(({ _id, ...point }) => point);
 }
 
 async function close() {
@@ -137,12 +87,11 @@ async function close() {
 }
 
 module.exports = {
-  appendHistory,
+  appendGpsLocation,
   close,
-  connectAndSeed,
-  findRecord,
+  connectAndInitializeGps,
+  findGpsHistory,
   getDatabase,
-  insertRecord,
-  updateRecord,
-  upsertRecord,
+  updateGpsAssignment,
+  upsertGpsTelemetry,
 };

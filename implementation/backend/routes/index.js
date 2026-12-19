@@ -1,33 +1,10 @@
 var express = require('express');
 var router = express.Router();
-const animalModel = require('../models/animalModel');
-const deviceModel = require('../models/deviceModel');
-const incidentModel = require('../models/incidentModel');
-const taskModel = require('../models/taskModel');
-const userModel = require('../models/userModel');
-const zoneModel = require('../models/zoneModel');
-const analyticsService = require('../services/analyticsService');
-const locationService = require('../services/locationService');
-const simulationRuntime = require('../services/simulationRuntime');
+const gpsDeviceModel = require('../models/gpsDeviceModel');
 
 function getInitialState() {
   return {
-    center: [33.7479, 73.1376],
-    animals: animalModel.findAll(),
-    zones: zoneModel.findAll().map((zone) => ({
-      ...zone,
-      center: [zone.center.lat, zone.center.lng],
-    })),
-    incidents: incidentModel.findAll(),
-    tasks: taskModel.findAll(),
-    devices: deviceModel.findAll().map((device) => ({
-      ...device,
-      animal: device.animal || '—',
-    })),
-    users: userModel.findAll(),
-    analytics: analyticsService.getAnalytics(),
-    mobileTrackers: locationService.getTrackerProfiles(),
-    simulation: simulationRuntime.getStatus(),
+    devices: gpsDeviceModel.findAll().map(gpsDeviceModel.toApiDevice),
   };
 }
 

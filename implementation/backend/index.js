@@ -6,7 +6,6 @@ const app = require('./app');
 const debug = require('debug')('backend:server');
 const http = require('http');
 const documentDb = require('./data/documentDb');
-const simulationRuntime = require('./services/simulationRuntime');
 
 const port = normalizePort(process.env.PORT || '3000');
 app.set('port', port);
@@ -16,8 +15,7 @@ server.on('error', onError);
 server.on('listening', onListening);
 
 async function startServer() {
-  await documentDb.connectAndSeed();
-  await simulationRuntime.start();
+  await documentDb.connectAndInitializeGps();
   server.listen(port);
 }
 
@@ -31,7 +29,6 @@ startServer().catch(async (error) => {
 });
 
 async function stopServer() {
-  simulationRuntime.stop();
   if (server.listening) {
     await new Promise((resolve, reject) => {
       server.close((error) => error ? reject(error) : resolve());
