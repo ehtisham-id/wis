@@ -62,6 +62,7 @@ test('renders useful monitoring tabs without demo, developer, or API-explorer se
   assert.match(html, /id="gpsSpeedChart"/);
   assert.match(html, /id="historyAverageSpeed"/);
   assert.match(html, /id="gpsAverageSpeed"/);
+  assert.match(html, /rel="icon" type="image\/svg\+xml" href="\/images\/wis-logo\.svg"/);
   assert.match(html, /id="gpsSpeciesReport"/);
   assert.doesNotMatch(html, /Developer|API Explorer|Demo \+ Live Feeds|\/api\/animals/);
   assert.doesNotMatch(html, /Live telemetry connected|apiStatusText|apiStatusDot/);
@@ -85,4 +86,11 @@ test('redirects direct requests for the former static homepage', async () => {
   const response = await fetch(`${baseUrl}/index.html`, { redirect: 'manual' });
   assert.equal(response.status, 302);
   assert.equal(response.headers.get('location'), '/');
+});
+
+test('serves the WIS logo for browser favicon requests', async () => {
+  const response = await fetch(`${baseUrl}/favicon.ico`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /image\/svg\+xml/);
+  assert.match(await response.text(), /WIS wildlife mark/);
 });

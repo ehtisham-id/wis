@@ -533,7 +533,7 @@
     });
 
     const path = document.createElementNS(namespace, 'path');
-    const coordinates = samples.map((point) => {
+    const coordinates = samples.map((point, index) => {
       const timestamp = Date.parse(point.lastSeen);
       const x = firstTimestamp === lastTimestamp
         ? (plotLeft + plotRight) / 2

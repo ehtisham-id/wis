@@ -19,6 +19,9 @@ app.use(eventLogger.requestLogger);
 app.use(express.json({ limit: '3mb' }));
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
+app.get('/favicon.ico', function(req, res) {
+  res.type('image/svg+xml').sendFile(path.join(__dirname, 'public', 'images', 'wis-logo.svg'));
+});
 app.get('/index.html', function(req, res) {
   res.redirect('/');
 });
