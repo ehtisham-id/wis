@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-require('dotenv').config();
+require('dotenv').config({ path: require('node:path').join(__dirname, '.env') });
 
 const app = require('./app');
 const http = require('http');
@@ -16,10 +16,13 @@ server.on('error', onError);
 server.on('listening', onListening);
 
 let offlineStatusTimer;
+let startupStage = 'database.initialization';
 
 async function startServer() {
   await documentDb.connectAndInitializeGps();
+  startupStage = 'authentication.initialization';
   await authService.initialize();
+  startupStage = 'offline-sweep.initialization';
   const gpsDeviceModel = require('./models/gpsDeviceModel');
   offlineStatusTimer = setInterval(() => {
     gpsDeviceModel.markStaleDevicesOffline().catch((error) => {
@@ -29,6 +32,7 @@ async function startServer() {
       });
     });
   }, 1_000);
+  startupStage = 'server.listen';
   server.listen(port);
 }
 
@@ -36,6 +40,12 @@ startServer().catch(async (error) => {
   logEvent('error', 'backend.startup.failed', {
     errorName: typeof error.name === 'string' ? error.name : 'Error',
     errorCode: typeof error.code === 'string' ? error.code : undefined,
+    stage: startupStage,
+    configKey: typeof error.configKey === 'string'
+      ? error.configKey
+      : typeof error.cause?.configKey === 'string'
+        ? error.cause.configKey
+        : undefined,
     causeName: typeof error.cause?.name === 'string' ? error.cause.name : undefined,
     causeCode: typeof error.cause?.code === 'string' ? error.cause.code : undefined,
   });

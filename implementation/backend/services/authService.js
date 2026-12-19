@@ -16,6 +16,12 @@ const dummySalt = Buffer.alloc(16, 0x5a);
 const dummyPasswordHash = Buffer.alloc(64);
 let sessionSecret;
 
+function configurationError(configKey, message) {
+  const error = new Error(message);
+  error.configKey = configKey;
+  return error;
+}
+
 function normalizeEmail(email) {
   return typeof email === 'string' ? email.trim().toLowerCase() : '';
 }
@@ -28,13 +34,13 @@ function validateSessionSecret() {
   const configuredSecret = process.env.SESSION_SECRET;
   if (configuredSecret) {
     if (Buffer.byteLength(configuredSecret) < 32) {
-      throw new Error('SESSION_SECRET must contain at least 32 bytes.');
+      throw configurationError('SESSION_SECRET', 'SESSION_SECRET must contain at least 32 bytes.');
     }
     sessionSecret = configuredSecret;
     return;
   }
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('SESSION_SECRET must be set in production.');
+    throw configurationError('SESSION_SECRET', 'SESSION_SECRET must be set in production.');
   }
   sessionSecret = randomBytes(32).toString('base64url');
 }
@@ -64,7 +70,7 @@ async function verifyPassword(password, encodedHash) {
 async function initialize(options = {}) {
   if (options.sessionSecret) {
     if (Buffer.byteLength(options.sessionSecret) < 32) {
-      throw new Error('SESSION_SECRET must contain at least 32 bytes.');
+      throw configurationError('SESSION_SECRET', 'SESSION_SECRET must contain at least 32 bytes.');
     }
     sessionSecret = options.sessionSecret;
   } else {
@@ -76,10 +82,10 @@ async function initialize(options = {}) {
   const email = normalizeEmail(options.adminEmail ?? process.env.ADMIN_EMAIL);
   const password = options.adminPassword ?? process.env.ADMIN_PASSWORD;
   if (!validEmail(email)) {
-    throw new Error('Set a valid ADMIN_EMAIL before the first startup to create the initial admin.');
+    throw configurationError('ADMIN_EMAIL', 'Set a valid ADMIN_EMAIL before the first startup to create the initial admin.');
   }
   if (typeof password !== 'string' || password.length < 12 || password.length > 256) {
-    throw new Error('Set ADMIN_PASSWORD to a password between 12 and 256 characters before the first startup.');
+    throw configurationError('ADMIN_PASSWORD', 'Set ADMIN_PASSWORD to a password between 12 and 256 characters before the first startup.');
   }
 
   await adminModel.createInitialAdmin({

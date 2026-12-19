@@ -10,7 +10,9 @@ function getDatabase() {
 async function connectAndInitializeGps() {
   const connectionString = process.env.AZURE_DOCUMENT_DB;
   if (!connectionString) {
-    throw new Error('AZURE_DOCUMENT_DB must contain the Azure DocumentDB MongoDB connection string.');
+    const error = new Error('AZURE_DOCUMENT_DB must contain the Azure DocumentDB MongoDB connection string.');
+    error.configKey = 'AZURE_DOCUMENT_DB';
+    throw error;
   }
 
   client = new MongoClient(connectionString, {
@@ -34,7 +36,9 @@ async function connectAndInitializeGps() {
     database = null;
     await client.close();
     client = null;
-    throw new Error('Azure DocumentDB GPS initialization failed.', { cause: error });
+    const initializationError = new Error('Azure DocumentDB GPS initialization failed.', { cause: error });
+    initializationError.configKey = 'AZURE_DOCUMENT_DB';
+    throw initializationError;
   }
 }
 

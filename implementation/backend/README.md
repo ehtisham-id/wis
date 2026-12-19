@@ -6,6 +6,8 @@ This Express application serves the WIS GPS dashboard and stores device telemetr
 
 Requires Node.js 22.x and npm. Set `AZURE_DOCUMENT_DB` to the MongoDB-compatible Azure DocumentDB connection string and optionally set `AZURE_DOCUMENT_DB_NAME` (defaults to `wis`). On first startup, provide `ADMIN_EMAIL` and `ADMIN_PASSWORD` to create the sole admin account. Set `SESSION_SECRET` to a random secret of at least 32 bytes, especially in production.
 
+For Azure App Service, add these values under **Settings → Environment variables → App settings**, then save and restart the app. Azure injects app settings into the Node.js process; it does not load a local `.env` file. Locally, the backend loads `.env` from its own directory. Startup failure logs identify the failing stage and missing/invalid setting name without logging any setting values.
+
 ```powershell
 cd implementation\backend
 npm install
