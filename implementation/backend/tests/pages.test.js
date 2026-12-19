@@ -15,14 +15,21 @@ after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
 });
 
-test('renders only the modular GPS dashboard and devices pages', async () => {
+test('renders useful monitoring tabs without demo, developer, or API-explorer sections', async () => {
   const response = await fetch(baseUrl);
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type'), /text\/html/);
   const html = await response.text();
-  assert.match(html, /id="page-dashboard"/);
-  assert.match(html, /id="page-devices"/);
-  assert.doesNotMatch(html, /id="page-animals"|id="page-incidents"|id="page-reports"|Developer/);
+  for (const page of ['dashboard', 'animals', 'map', 'devices', 'history', 'reports']) {
+    assert.match(html, new RegExp(`id="page-${page}"`));
+    assert.match(html, new RegExp(`data-page="${page}"`));
+  }
+  assert.match(html, /id="animalsTableBody"/);
+  assert.match(html, /id="gpsMapFull"/);
+  assert.match(html, /id="gpsHistoryPageList"/);
+  assert.match(html, /id="gpsSpeciesReport"/);
+  assert.doesNotMatch(html, /Developer|API Explorer|Demo \+ Live Feeds|\/api\/animals/);
+  assert.doesNotMatch(html, /Simulated-offset fixes are excluded from the map/);
 });
 
 test('redirects direct requests for the former static homepage', async () => {

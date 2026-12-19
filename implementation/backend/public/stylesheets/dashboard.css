@@ -724,7 +724,8 @@
     .gps-stats { flex: 0 0 auto; }
     .gps-dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: .9rem; min-height: 390px; }
     .gps-live-map { position: relative; min-height: 390px; overflow: hidden; }
-    #gpsMap { position: absolute; inset: 0; z-index: 1; }
+    #gpsMap, #gpsMapFull { position: absolute; inset: 0; z-index: 1; }
+    .gps-full-map { flex: 1; min-height: min(68vh, 760px); }
     .gps-map-empty { position: absolute; z-index: 2; top: 50%; left: 50%; max-width: calc(100% - 2rem); padding: .8rem 1rem; transform: translate(-50%, -50%); border: 1px solid #dfe7e3; border-radius: 8px; background: rgba(255,255,255,.95); color: #53665b; text-align: center; box-shadow: 0 2px 8px rgba(30,55,43,.12); }
     .gps-map-empty[hidden] { display: none; }
     .gps-live-map .map-controls { z-index: 3; }
@@ -747,7 +748,18 @@
     .gps-detail-field strong { display: block; overflow-wrap: anywhere; color: #273a30; font-size: .82rem; font-weight: 600; }
     .gps-history-card { flex: 0 0 auto; }
     .gps-history-list { max-height: 260px; overflow: auto; }
-    .gps-history-row { display: grid; grid-template-columns: minmax(130px, 1.2fr) repeat(4, minmax(70px, .7fr)); gap: .5rem; padding: .65rem .8rem; border-top: 1px solid #edf1ef; color: #42564a; font-size: .75rem; }
+    #page-history .gps-history-list { max-height: calc(100vh - 260px); }
+    .gps-history-device-label { margin: 0; }
+    .gps-history-device-select { min-width: 220px; }
+    .gps-report-stats { grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); }
+    .gps-report-card { max-width: 620px; }
+    .gps-species-report { display: grid; gap: .45rem; padding: 1rem; color: #718078; }
+    .gps-species-row { display: flex; justify-content: space-between; gap: 1rem; padding: .7rem .8rem; border: 1px solid #e6ece8; border-radius: 8px; background: #f8faf9; color: #34473d; }
+    .gps-species-row strong { color: #247044; }
+    #page-animals .data-table-wrap { overflow-x: auto; }
+    #page-animals .data-table { min-width: 1150px; }
+    .gps-animal-table-photo { display: block; width: 42px; height: 42px; border-radius: 7px; background: #edf2ef; object-fit: cover; }
+    .gps-history-row { display: grid; grid-template-columns: minmax(130px, 1.2fr) repeat(4, minmax(70px, .7fr)); min-width: 470px; gap: .5rem; padding: .65rem .8rem; border-top: 1px solid #edf1ef; color: #42564a; font-size: .75rem; }
     .gps-history-row span { min-width: 0; overflow-wrap: anywhere; }
     .gps-history-row-header { position: sticky; top: 0; z-index: 1; border-top: 0; background: #f1f5f3; color: #63746a; font-size: .68rem; font-weight: 600; }
     .gps-device-marker { display: grid; place-items: center; width: 32px; height: 32px; border: 2px solid #fff; border-radius: 50% 50% 50% 0; background: #278044; color: #fff; box-shadow: 0 2px 7px rgba(20,40,30,.35); transform: rotate(-45deg); }
@@ -767,6 +779,5 @@
     }
     @media (max-width: 768px) {
       .gps-live-map { min-height: 320px; }
-      .gps-history-row { grid-template-columns: minmax(115px, 1.2fr) repeat(3, minmax(65px, .7fr)); }
-      .gps-history-row span:last-child { display: none; }
+      .gps-history-row { grid-template-columns: minmax(115px, 1.2fr) repeat(4, minmax(65px, .7fr)); }
     }

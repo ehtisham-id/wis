@@ -83,7 +83,7 @@ Numeric values may be sent as JSON numbers or numeric strings. Latitude and long
 
 `GET /api/gps/devices` and `GET /api/gps/locations` return `{ "items": [...], "total": n }`. Each row includes the device ID, assigned animal or `"Unassigned"`, type, battery, signal, status, last seen, coordinates, accuracy, altitude, speed, heading, simulated-offset flag, source, and editable animal details. Device records and route history are stored in the `gps_devices` and `gps_locations` collections.
 
-The dashboard refreshes device data every five seconds, displays only received GPS fixes, excludes fixes marked `isSimulatedOffset: true` from the map, and provides a per-device route-history view. No simulator is started.
+The dashboard refreshes device data every five seconds, displays only received GPS fixes, excludes fixes marked `isSimulatedOffset: true` from maps and route lines, and provides live Animal Information, GPS Devices, Route History, and telemetry Reports views. Counts and species summaries are derived from current device assignments; no demo wildlife or simulated data is shown. No simulator is started.
 
 ## Project layout
 

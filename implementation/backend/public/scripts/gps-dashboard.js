@@ -3,12 +3,15 @@
   const latestFixWindowMs = 5 * 60_000;
   let devices = Array.isArray(window.WIS_INITIAL_STATE?.devices) ? window.WIS_INITIAL_STATE.devices : [];
   let map;
+  let fullMap;
   let selectedDeviceId = null;
   let selectedImageData = '';
   let historyLayer = null;
+  let fullHistoryLayer = null;
   let refreshInProgress = false;
   let apiConnected = false;
   const markers = new Map();
+  const fullMarkers = new Map();
 
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -75,6 +78,99 @@
     document.getElementById('gpsRecentCount').textContent = devices.filter(isRecent).length;
     document.getElementById('gpsAssignedCount').textContent = devices.filter((device) => device.animalId).length;
     document.getElementById('gpsUnassignedCount').textContent = devices.filter((device) => !device.animalId).length;
+    document.getElementById('reportDeviceCount').textContent = devices.length;
+    document.getElementById('reportAnimalCount').textContent = devices.filter((device) => device.animalId).length;
+    document.getElementById('reportOnlineCount').textContent = devices.filter((device) => device.status === 'online').length;
+    document.getElementById('reportRecentCount').textContent = devices.filter(isRecent).length;
+    document.getElementById('reportLowBatteryCount').textContent =
+      devices.filter((device) => Number.isFinite(device.battery) && device.battery <= 20).length;
+  }
+
+  function renderAnimalTable() {
+    const tbody = document.getElementById('animalsTableBody');
+    const assigned = devices.filter((device) => device.animalId);
+    tbody.replaceChildren();
+    if (!assigned.length) {
+      const row = tbody.insertRow();
+      const cell = row.insertCell();
+      cell.colSpan = 11;
+      cell.className = 'gps-table-empty';
+      cell.textContent = 'Animal information appears after an animal is assigned to a GPS device.';
+      return;
+    }
+
+    assigned.forEach((device) => {
+      const row = tbody.insertRow();
+      const photoCell = row.insertCell();
+      if (device.imageUrl) {
+        const photo = document.createElement('img');
+        photo.className = 'gps-animal-table-photo';
+        photo.src = device.imageUrl;
+        photo.alt = `${device.animalName || 'Animal'} image`;
+        photo.onerror = () => photo.remove();
+        photoCell.appendChild(photo);
+      } else {
+        photoCell.textContent = '—';
+      }
+      [
+        device.animalId,
+        device.animalName,
+        device.species,
+        device.breed,
+        device.gender,
+        formatValue(device.age, ' years'),
+        formatValue(device.weight, ' kg'),
+        device.deviceId,
+        formatTimestamp(device.lastSeen),
+      ].forEach((value) => {
+        row.insertCell().textContent = formatValue(value);
+      });
+      const actionCell = row.insertCell();
+      const editButton = document.createElement('button');
+      editButton.type = 'button';
+      editButton.className = 'filter-btn';
+      editButton.dataset.action = 'assign';
+      editButton.dataset.deviceId = device.deviceId;
+      editButton.textContent = 'Edit Animal';
+      actionCell.appendChild(editButton);
+    });
+  }
+
+  function renderSpeciesReport() {
+    const container = document.getElementById('gpsSpeciesReport');
+    const speciesCounts = new Map();
+    devices.filter((device) => device.animalId).forEach((device) => {
+      const species = device.species || 'Unspecified';
+      speciesCounts.set(species, (speciesCounts.get(species) || 0) + 1);
+    });
+    container.replaceChildren();
+    if (!speciesCounts.size) {
+      container.textContent = 'No assigned animal records yet.';
+      return;
+    }
+    [...speciesCounts.entries()].sort(([left], [right]) => left.localeCompare(right)).forEach(([species, count]) => {
+      const row = document.createElement('div');
+      row.className = 'gps-species-row';
+      const label = document.createElement('span');
+      label.textContent = species;
+      const value = document.createElement('strong');
+      value.textContent = count;
+      row.append(label, value);
+      container.appendChild(row);
+    });
+  }
+
+  function renderHistoryDeviceOptions() {
+    const select = document.getElementById('gpsHistoryDevice');
+    const currentValue = select.value;
+    select.replaceChildren(new Option('Select a GPS device', ''));
+    devices.forEach((device) => {
+      const label = device.animalId
+        ? `${device.animalName} · ${device.deviceId}`
+        : `${device.deviceId} · Unassigned`;
+      select.add(new Option(label, device.deviceId));
+    });
+    select.value = devices.some((device) => device.deviceId === currentValue) ? currentValue : '';
   }
 
   function renderDeviceTable() {
@@ -242,33 +338,33 @@
     container.appendChild(buttons);
   }
 
-  function fitMapToRealFixes() {
-    if (!map) return;
+  function fitMapToRealFixes(targetMap = map) {
+    if (!targetMap) return;
     const fixes = devices.filter(hasRealLocation);
     const points = fixes.map((device) => [device.latitude, device.longitude]);
     if (!points.length) {
-      map.setView([20, 0], 2);
+      targetMap.setView([20, 0], 2);
       return;
     }
     if (points.length === 1) {
-      map.setView(points[0], 15);
+      targetMap.setView(points[0], 15);
       return;
     }
-    map.fitBounds(L.latLngBounds(points), { padding: [50, 50], maxZoom: 15 });
+    targetMap.fitBounds(L.latLngBounds(points), { padding: [50, 50], maxZoom: 15 });
   }
 
-  function renderMapMarkers() {
-    if (!map) return;
+  function renderMarkersOn(targetMap, targetMarkers, emptyElementId) {
+    if (!targetMap) return;
     const actualDeviceIds = new Set(devices.filter(hasRealLocation).map((device) => device.deviceId));
-    markers.forEach((marker, deviceId) => {
+    targetMarkers.forEach((marker, deviceId) => {
       if (!actualDeviceIds.has(deviceId)) {
-        map.removeLayer(marker);
-        markers.delete(deviceId);
+        targetMap.removeLayer(marker);
+        targetMarkers.delete(deviceId);
       }
     });
     devices.filter(hasRealLocation).forEach((device) => {
       const position = [device.latitude, device.longitude];
-      let marker = markers.get(device.deviceId);
+      let marker = targetMarkers.get(device.deviceId);
       if (!marker) {
         const icon = L.divIcon({
           className: '',
@@ -276,9 +372,9 @@
           iconSize: [36, 36],
           iconAnchor: [18, 30],
         });
-        marker = L.marker(position, { icon, title: device.animalName || device.deviceId }).addTo(map);
+        marker = L.marker(position, { icon, title: device.animalName || device.deviceId }).addTo(targetMap);
         marker.on('click', () => selectDevice(device.deviceId));
-        markers.set(device.deviceId, marker);
+        targetMarkers.set(device.deviceId, marker);
       } else {
         marker.setLatLng(position);
         marker.options.title = device.animalName || device.deviceId;
@@ -288,56 +384,77 @@
         : `${device.deviceId} · Unassigned`;
       marker.bindTooltip(`${escapeHtml(label)}<br>${device.latitude.toFixed(6)}, ${device.longitude.toFixed(6)}`);
     });
-    document.getElementById('gpsMapEmpty').hidden = devices.some(hasRealLocation);
+    document.getElementById(emptyElementId).hidden = devices.some(hasRealLocation);
+  }
+
+  function renderMapMarkers() {
+    renderMarkersOn(map, markers, 'gpsMapEmpty');
+    renderMarkersOn(fullMap, fullMarkers, 'gpsMapFullEmpty');
+  }
+
+  function removeHistoryLayers() {
+    if (historyLayer && map) map.removeLayer(historyLayer);
+    if (fullHistoryLayer && fullMap) fullMap.removeLayer(fullHistoryLayer);
+    historyLayer = null;
+    fullHistoryLayer = null;
+  }
+
+  function renderHistoryRows(container, points, emptyMessage) {
+    if (!container) return;
+    container.replaceChildren();
+    if (!points.length) {
+      container.textContent = emptyMessage;
+      return;
+    }
+    const header = document.createElement('div');
+    header.className = 'gps-history-row gps-history-row-header';
+    ['Last seen', 'Coordinates', 'Speed', 'Accuracy', 'Heading'].forEach((label) => {
+      const cell = document.createElement('span');
+      cell.textContent = label;
+      header.appendChild(cell);
+    });
+    container.appendChild(header);
+    points.slice().reverse().slice(0, 100).forEach((point) => {
+      const row = document.createElement('div');
+      row.className = 'gps-history-row';
+      [
+        formatTimestamp(point.lastSeen),
+        formatCoordinates(point.latitude, point.longitude),
+        formatValue(point.speed, ' m/s'),
+        formatValue(point.accuracy, ' m'),
+        formatValue(point.heading, '°'),
+      ].forEach((value) => {
+        const cell = document.createElement('span');
+        cell.textContent = value;
+        row.appendChild(cell);
+      });
+      container.appendChild(row);
+    });
   }
 
   async function renderHistory(deviceId) {
-    const list = document.getElementById('gpsHistoryList');
-    const title = document.getElementById('gpsHistoryTitle');
+    const lists = [
+      document.getElementById('gpsHistoryList'),
+      document.getElementById('gpsHistoryPageList'),
+    ];
+    const titles = [
+      document.getElementById('gpsHistoryTitle'),
+      document.getElementById('gpsHistoryPageTitle'),
+    ];
     const device = devices.find((item) => item.deviceId === deviceId);
     if (!device) {
-      title.textContent = 'Select an assigned device';
-      list.textContent = 'History appears here after selecting a GPS device.';
-      if (historyLayer && map) map.removeLayer(historyLayer);
-      historyLayer = null;
+      titles.forEach((title) => { title.textContent = 'Select a GPS device'; });
+      lists.forEach((list) => { list.textContent = 'History appears here after selecting a GPS device.'; });
+      removeHistoryLayers();
       return;
     }
-    title.textContent = `${device.animalName || 'Unassigned'} · ${device.deviceId}`;
-    if (historyLayer && map) map.removeLayer(historyLayer);
-    historyLayer = null;
+    titles.forEach((title) => { title.textContent = `${device.animalName || 'Unassigned'} · ${device.deviceId}`; });
+    removeHistoryLayers();
     try {
       const history = await requestJson(`/api/gps/devices/${encodeURIComponent(deviceId)}/history?limit=500`);
       if (deviceId !== selectedDeviceId) return;
       const points = history.items || [];
-      list.replaceChildren();
-      if (!points.length) {
-        list.textContent = 'No GPS history has been recorded for this device.';
-      } else {
-        const header = document.createElement('div');
-        header.className = 'gps-history-row gps-history-row-header';
-        ['Last seen', 'Coordinates', 'Speed', 'Accuracy', 'Heading'].forEach((label) => {
-          const cell = document.createElement('span');
-          cell.textContent = label;
-          header.appendChild(cell);
-        });
-        list.appendChild(header);
-        points.slice().reverse().slice(0, 30).forEach((point) => {
-          const row = document.createElement('div');
-          row.className = 'gps-history-row';
-          [
-            formatTimestamp(point.lastSeen),
-            formatCoordinates(point.latitude, point.longitude),
-            formatValue(point.speed, ' m/s'),
-            formatValue(point.accuracy, ' m'),
-            `${point.heading}°`,
-          ].forEach((value) => {
-            const cell = document.createElement('span');
-            cell.textContent = value;
-            row.appendChild(cell);
-          });
-          list.appendChild(row);
-        });
-      }
+      lists.forEach((list) => renderHistoryRows(list, points, 'No GPS history has been recorded for this device.'));
 
       const mappedPoints = points.filter((point) =>
         point.isSimulatedOffset !== true &&
@@ -349,10 +466,16 @@
           { color: '#4ade80', weight: 3, opacity: 0.8 },
         ).addTo(map);
       }
+      if (fullMap && mappedPoints.length > 1) {
+        fullHistoryLayer = L.polyline(
+          mappedPoints.map((point) => [point.latitude, point.longitude]),
+          { color: '#4ade80', weight: 3, opacity: 0.8 },
+        ).addTo(fullMap);
+      }
     } catch (error) {
       if (deviceId !== selectedDeviceId) return;
       console.error('GPS history request failed:', error);
-      list.textContent = 'Unable to load recorded GPS history.';
+      lists.forEach((list) => { list.textContent = 'Unable to load recorded GPS history.'; });
       showToast(error.message || 'Unable to load GPS history.', 'warning');
     }
   }
@@ -360,6 +483,10 @@
   function selectDevice(deviceId) {
     selectedDeviceId = deviceId;
     const device = devices.find((item) => item.deviceId === deviceId);
+    const historySelect = document.getElementById('gpsHistoryDevice');
+    if (historySelect && [...historySelect.options].some((option) => option.value === deviceId)) {
+      historySelect.value = deviceId;
+    }
     renderDeviceDetails(device);
     renderHistory(deviceId);
     if (map && hasRealLocation(device)) {
@@ -370,10 +497,14 @@
 
   function renderAll() {
     updateStats();
+    renderAnimalTable();
+    renderSpeciesReport();
+    renderHistoryDeviceOptions();
     renderDeviceTable();
     renderMapMarkers();
     if (selectedDeviceId && devices.some((device) => device.deviceId === selectedDeviceId)) {
       renderDeviceDetails(devices.find((device) => device.deviceId === selectedDeviceId));
+      renderHistory(selectedDeviceId);
     } else if (selectedDeviceId) {
       selectedDeviceId = null;
       renderDeviceDetails(null);
@@ -466,28 +597,40 @@
       showToast('No real GPS fix is available for this device.', 'info');
       return;
     }
-    document.querySelector('.nav-item[data-page="dashboard"]').click();
-    if (map) {
-      map.invalidateSize();
-      map.setView([device.latitude, device.longitude], 16);
-      markers.get(deviceId)?.openTooltip();
+    document.querySelector('.nav-item[data-page="map"]').click();
+    if (fullMap) {
+      fullMap.invalidateSize();
+      fullMap.setView([device.latitude, device.longitude], 16);
+      fullMarkers.get(deviceId)?.openTooltip();
     }
     selectDevice(deviceId);
   }
 
   function initializeMap() {
-    const element = document.getElementById('gpsMap');
-    if (!element || !window.L) {
+    if (!window.L) {
       document.getElementById('gpsMapEmpty').textContent = 'Map service is unavailable. GPS records remain available in the device table.';
+      document.getElementById('gpsMapFullEmpty').textContent = 'Map service is unavailable. GPS records remain available in the device table.';
       return;
     }
-    map = L.map(element, { center: [20, 0], zoom: 2, zoomControl: false });
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    const tileOptions = {
       maxZoom: 19,
       attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community',
-    }).addTo(map);
-    document.getElementById('gpsZoomIn').addEventListener('click', () => map.zoomIn());
-    document.getElementById('gpsZoomOut').addEventListener('click', () => map.zoomOut());
+    };
+    const tileUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+    const mapElement = document.getElementById('gpsMap');
+    const fullMapElement = document.getElementById('gpsMapFull');
+    if (mapElement) {
+      map = L.map(mapElement, { center: [20, 0], zoom: 2, zoomControl: false });
+      L.tileLayer(tileUrl, tileOptions).addTo(map);
+      document.getElementById('gpsZoomIn').addEventListener('click', () => map.zoomIn());
+      document.getElementById('gpsZoomOut').addEventListener('click', () => map.zoomOut());
+    }
+    if (fullMapElement) {
+      fullMap = L.map(fullMapElement, { center: [20, 0], zoom: 2, zoomControl: false });
+      L.tileLayer(tileUrl, tileOptions).addTo(fullMap);
+      document.getElementById('gpsFullZoomIn').addEventListener('click', () => fullMap.zoomIn());
+      document.getElementById('gpsFullZoomOut').addEventListener('click', () => fullMap.zoomOut());
+    }
     renderMapMarkers();
   }
 
@@ -495,7 +638,10 @@
     button.addEventListener('click', () => {
       document.querySelectorAll('.nav-item').forEach((item) => item.classList.toggle('active', item === button));
       document.querySelectorAll('.page').forEach((page) => page.classList.toggle('active', page.id === `page-${button.dataset.page}`));
-      if (button.dataset.page === 'dashboard' && map) window.setTimeout(() => map.invalidateSize(), 50);
+      window.setTimeout(() => {
+        if (button.dataset.page === 'dashboard' && map) map.invalidateSize();
+        if (button.dataset.page === 'map' && fullMap) fullMap.invalidateSize();
+      }, 50);
     });
   });
 
@@ -536,6 +682,11 @@
   document.getElementById('refreshGpsBtn').addEventListener('click', () => refreshDevices());
   document.getElementById('refreshDevicesBtn').addEventListener('click', () => refreshDevices());
   document.getElementById('fitGpsMapBtn').addEventListener('click', fitMapToRealFixes);
+  document.getElementById('fitGpsMapFullBtn').addEventListener('click', () => fitMapToRealFixes(fullMap));
+  document.getElementById('gpsHistoryDevice').addEventListener('change', (event) => {
+    selectedDeviceId = event.target.value || null;
+    renderHistory(selectedDeviceId);
+  });
 
   initializeMap();
   renderAll();
