@@ -1006,7 +1006,7 @@
   document.getElementById('refreshGpsBtn').addEventListener('click', () => refreshDevices());
   document.getElementById('refreshDevicesBtn').addEventListener('click', () => refreshDevices());
   document.getElementById('downloadReportBtn').addEventListener('click', downloadReport);
-  document.getElementById('fitGpsMapBtn').addEventListener('click', fitMapToAllDevices);
+  document.getElementById('fitGpsMapBtn').addEventListener('click', () => fitMapToAllDevices());
   document.getElementById('fitGpsMapFullBtn').addEventListener('click', () => fitMapToAllDevices(fullMap));
   document.getElementById('gpsHistoryDevice').addEventListener('change', (event) => {
     selectedDeviceId = event.target.value || null;
