@@ -14,6 +14,10 @@ npm start
 
 The first successful startup stores a scrypt password hash in `admin_users`; credentials are not hard-coded. Subsequent startups use that account and do not create more users. There is no public registration route. The admin dashboard and read/assignment APIs require login; `/api/gps/location` remains open for device telemetry, and `/api/health` is public. Admin sessions use an HttpOnly, SameSite=Strict cookie and expire after eight hours. The server initializes indexes for GPS and admin collections before listening on port 3000. Set `PORT` to use another port. Startup reports an error and exits if database or first-admin configuration is invalid. The tests use in-memory models and do not require Azure.
 
+### Operational logs
+
+The backend writes structured JSON events to stdout for HTTP request completion/aborts, server lifecycle and failures, authentication outcomes, accepted telemetry, animal assignments, and devices marked offline. Azure App Service can collect these through its application log stream. Request bodies, passwords, cookies, session tokens, GPS coordinates, and raw database error messages are not logged.
+
 Run the tests with:
 
 ```powershell
@@ -108,7 +112,7 @@ backend/
 │   ├── scripts/gps-dashboard.js
 │   └── stylesheets/dashboard.css
 ├── routes/            # Login, dashboard, and GPS API routes
-├── services/          # Admin authentication and GPS operations
+├── services/          # Admin authentication, GPS operations, and event logging
 ├── tests/
 └── views/             # Modular dashboard, device table, and assignment form
 ```

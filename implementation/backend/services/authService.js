@@ -7,6 +7,7 @@ const {
 } = require('node:crypto');
 const ApiError = require('../exceptions/ApiError');
 const adminModel = require('../models/adminModel');
+const { logEvent } = require('./eventLogger');
 
 const scrypt = promisify(scryptCallback);
 const cookieName = 'wis_admin_session';
@@ -86,6 +87,7 @@ async function initialize(options = {}) {
     passwordHash: await hashPassword(password),
     createdAt: new Date().toISOString(),
   });
+  logEvent('info', 'auth.admin.initialized');
 }
 
 async function authenticate(emailInput, password) {

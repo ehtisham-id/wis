@@ -1,4 +1,5 @@
 const documentDb = require('../data/documentDb');
+const { logEvent } = require('../services/eventLogger');
 
 const devices = new Map();
 const locationHistory = new Map();
@@ -32,6 +33,10 @@ async function markStaleDevicesOffline() {
     if (current && current.status !== 'offline' && isStale(current)) {
       devices.set(device.deviceId, { ...current, status: 'offline' });
     }
+  });
+  logEvent('info', 'gps.devices.marked_offline', {
+    count: deviceIds.length,
+    deviceIds,
   });
   return staleDevices.length;
 }

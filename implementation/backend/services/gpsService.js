@@ -1,6 +1,7 @@
 const ApiError = require('../exceptions/ApiError');
 const gpsDeviceModel = require('../models/gpsDeviceModel');
 const gpsStatisticsService = require('./gpsStatisticsService');
+const { logEvent } = require('./eventLogger');
 
 const telemetryFields = [
   'deviceId', 'type', 'battery', 'signal', 'status', 'lastSeen', 'latitude',
@@ -120,6 +121,11 @@ function validateAssignment(body) {
 async function saveTelemetry(body) {
   const telemetry = validateTelemetry(body);
   const device = await gpsDeviceModel.saveTelemetry(telemetry.deviceId, telemetry);
+  logEvent('info', 'gps.telemetry.accepted', {
+    deviceId: telemetry.deviceId,
+    status: telemetry.status,
+    simulatedOffset: telemetry.isSimulatedOffset,
+  });
   return gpsDeviceModel.toApiDevice(device);
 }
 
@@ -128,6 +134,10 @@ async function assignAnimal(deviceId, body) {
   const assignment = validateAssignment(body);
   const device = await gpsDeviceModel.assignAnimal(deviceId, assignment);
   if (!device) throw new ApiError(404, 'GPS device has not sent telemetry yet', 'deviceId');
+  logEvent('info', 'gps.animal.assignment.updated', {
+    deviceId,
+    animalId: assignment.animalId,
+  });
   return gpsDeviceModel.toApiDevice(device);
 }
 
