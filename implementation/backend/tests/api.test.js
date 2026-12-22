@@ -421,7 +421,7 @@ test('calculates GPS statistics by animal and date range and manages geofences',
   assert.equal(missingGeofence.status, 404);
 });
 
-test('serves only the GPS dashboard and returns health status', async () => {
+test('serves only the GPS dashboard and requires admin login', async () => {
   const deniedDevices = await fetch(`${baseUrl}/gps/devices`);
   assert.equal(deniedDevices.status, 401);
 
@@ -434,8 +434,4 @@ test('serves only the GPS dashboard and returns health status', async () => {
   assert.match(html, /id="gpsMap"/);
   assert.match(html, /id="page-devices"/);
   assert.doesNotMatch(html, /Developer|Demo \+ Live Feeds|API Explorer|\/api\/animals/);
-
-  const health = await fetch(`${baseUrl}/health`);
-  assert.equal(health.status, 200);
-  assert.equal((await health.json()).status, 'ok');
 });

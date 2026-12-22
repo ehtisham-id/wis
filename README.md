@@ -63,7 +63,7 @@ The current backend implements the resource endpoints documented in [`implementa
 
 - The contract specifies Bearer authentication; the prototype API is currently unauthenticated.
 - Contract user roles (`Administrator`, `Field Officer`, `Researcher`, `Veterinarian`) differ from backend roles (`Admin`, `Data Entry Operator`, `Researcher`, `Government Official`, `Developer`).
-- The backend additionally exposes `/api/health`, `/api/incidents/:id` (PATCH), and `/api/simulation` (GET/PATCH).
+- The backend additionally exposes `/api/incidents/:id` (PATCH) and `/api/simulation` (GET/PATCH).
 - The contract's `frontendExports` describe client-side prototype exports, not backend endpoints.
 
 See the [backend README](implementation/backend/README.md) for the API route table and current runtime details.

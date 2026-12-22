@@ -27,7 +27,7 @@ The analytics module keeps two categories clearly separated:
 | Backend framework | Express 4 + EJS |
 | Database | Azure DocumentDB (MongoDB-compatible driver) |
 | Frontend style | Server-rendered EJS dashboard, vanilla JavaScript, Leaflet maps, Font Awesome, custom CSS |
-| Controllers | **3** — `authController`, `gpsController`, `healthController` |
+| Controllers | **2** — `authController`, `gpsController` |
 | Models | **4** — `adminModel`, `animalModel`, `gpsDeviceModel`, `geofenceModel` |
 | Services | **4** — `authService`, `eventLogger`, `gpsService`, `gpsStatisticsService` |
 | Route files | **3** — `api.js`, `auth.js`, `index.js` |
@@ -109,59 +109,7 @@ Admin Browser ── / (EJS dashboard) ──► auth / requireAdmin
 
 ---
 
-## 5. Folder Structure (Backend)
-
-```text
-implementation/backend/
-├── app.js                     # Express app setup, middleware, route mounting
-├── index.js                   # Startup: env, DocumentDB, auth, offline sweep, listen
-├── bin/www
-├── constants/
-│   └── animalOptions.js       # 18 supported species + gender options
-├── controllers/               # 3 controllers
-│   ├── authController.js      # login/logout/session views
-│   ├── gpsController.js       # telemetry, devices, animals, history, statistics, geofences
-│   └── healthController.js    # GET /api/health
-├── data/
-│   └── documentDb.js          # Azure connection, indexes, CRUD, history queries
-├── exceptions/
-│   └── ApiError.js
-├── middleware/                # 5 files
-│   ├── apiCors.js
-│   ├── apiNotFound.js
-│   ├── asyncHandler.js
-│   ├── errorHandler.js
-│   └── requireAdmin.js
-├── models/                    # 4 models
-│   ├── adminModel.js
-│   ├── animalModel.js
-│   ├── gpsDeviceModel.js
-│   └── geofenceModel.js
-├── public/
-│   ├── scripts/gps-dashboard.js
-│   ├── scripts/gps-statistics.js
-│   └── stylesheets/dashboard.css
-├── routes/                    # 3 route files
-│   ├── api.js                 # /api/* reference + telemetry + protected GPS endpoints
-│   ├── auth.js                # /login, /logout
-│   └── index.js               # / dashboard render with initial state
-├── services/                  # 4 services
-│   ├── authService.js
-│   ├── eventLogger.js
-│   ├── gpsService.js
-│   └── gpsStatisticsService.js
-├── tests/                     # 5 test files
-└── views/                     # 13 EJS files
-    ├── index.ejs, login.ejs
-    ├── pages/                 # dashboard, animals, map, devices, history, statistics, reports
-    └── partials/              # head, header, sidebar, modals
-```
-
-`implementation/frontend` is the standalone fixture-backed EJS prototype/demo. The working GPS application is the backend dashboard; it does not use the sample fixture data.
-
----
-
-## 6. Database Collections
+## 5. Database Collections
 
 | Collection | Purpose | Key fields / indexes |
 |---|---|---|
@@ -175,29 +123,28 @@ Existing device IDs, animal IDs, and GPS history are preserved. Deleting an anim
 
 ---
 
-## 7. Backend Components
+## 6. Backend Components
 
-### 7.1 Controllers (3)
+### 6.1 Controllers (2)
 
 - **`authController.js`** — `showLogin`, `login`, `logout`; renders login EJS, validates credentials through `authService`, sets/clears HttpOnly session cookie.
 - **`gpsController.js`** — `receiveTelemetry`, `listDevices`, `listAnimals`, `assignAnimal`, `updateAnimal`, `deleteAnimal`, `deleteDevice`, `getHistory`, `getStatistics`, `listGeofences`, `upsertGeofence`, `deleteGeofence`.
-- **`healthController.js`** — returns `{ status: "ok", service: "wis-gps-api" }`.
 
-### 7.2 Models (4)
+### 6.2 Models (4)
 
 - **`adminModel.js`** — single admin read/create; memory fallback for tests, DocumentDB in production.
 - **`animalModel.js`** — animal catalogue CRUD, links device IDs, syncs assignment changes to devices.
 - **`gpsDeviceModel.js`** — device map/cache, telemetry save, assignment updates, offline marking, single-device history (`findHistory`) and range/all-device history (`findHistoryRange`).
 - **`geofenceModel.js`** — in-memory + DocumentDB geofence CRUD and loading.
 
-### 7.3 Services (4)
+### 6.3 Services (4)
 
 - **`authService.js`** — scrypt password hashing/verification, HMAC-SHA256 signed session tokens, 8-hour expiry, timing-safe comparison, config validation.
 - **`eventLogger.js`** — structured JSON event logs (request metadata, auth events, telemetry accepted, assignments, offline sweep) without logging secrets or coordinates.
 - **`gpsService.js`** — validation of telemetry, assignments, statistics query parameters, geofences; data retrieval and response assembly.
 - **`gpsStatisticsService.js`** — mathematical/statistical engine (`analyze`) plus legacy route summary (`summarize`).
 
-### 7.4 Middleware (5)
+### 6.4 Middleware (5)
 
 - `apiCors.js` — CORS headers for API.
 - `apiNotFound.js` — JSON 404 for unknown `/api` routes.
@@ -205,14 +152,14 @@ Existing device IDs, animal IDs, and GPS history are preserved. Deleting an anim
 - `errorHandler.js` — JSON error response, safe 500 message, event logging.
 - `requireAdmin.js` — verifies session cookie; returns 401 JSON for `/api/*`, otherwise redirects to `/login`.
 
-### 7.5 Data layer (`data/documentDb.js`)
+### 6.5 Data layer (`data/documentDb.js`)
 
 - Opens Azure DocumentDB connection and creates indexes.
 - Migrates device assignments into `gps_animals` and loads animals/devices/geofences into memory caches.
 - CRUD: telemetry upsert, assignment update, animal upsert/delete, device+history delete, offline marking, admin account, geofence upsert/delete.
 - History queries: `findGpsHistory` (latest N for one device) and `findGpsLocations` (range/all devices for analytics).
 
-### 7.6 Frontend
+### 6.6 Frontend
 
 - **`gps-dashboard.js`** — 5-second device refresh, animal/device tables, assignment modal, live Leaflet maps (`gpsMap`, `gpsMapFull`), route history, speed chart (SVG), CSV report, map history polyline, exposes `window.WIS_GPS_DASHBOARD` for the statistics script.
 - **`gps-statistics.js`** — GPS Statistics page: single animal-or-device dropdown, date-range and section chips, raw vs calculated displays, key indicators, daily/weekly/monthly tables, activity stats, home range/elevation results, in-page canvas heatmap graph with cell labels, heatmap table, frequent-location table, PDF report generation, and heatmap overlay (rectangles + markers) on the existing Live Map with count/time-weighted colour gradient and legend.
@@ -220,7 +167,7 @@ Existing device IDs, animal IDs, and GPS history are preserved. Deleting an anim
 
 ---
 
-## 8. GPS Telemetry Flow
+## 7. GPS Telemetry Flow
 
 1. Device sends JSON to `POST /api/gps/location` (public).
 2. `gpsService.validateTelemetry` rejects unknown fields (animal fields must not be sent with telemetry), validates deviceId, status, ISO timestamp with timezone, lat/lon range, battery 0–100, optional accuracy/altitude/speed/heading; heading wraps to 0–359.999°.
@@ -232,9 +179,9 @@ Existing device IDs, animal IDs, and GPS history are preserved. Deleting an anim
 
 ---
 
-## 9. Statistical Analytics Module
+## 8. Statistical Analytics Module
 
-### 9.1 API endpoint
+### 8.1 API endpoint
 
 `GET /api/gps/statistics` — admin required.
 
@@ -258,7 +205,7 @@ Existing device IDs, animal IDs, and GPS history are preserved. Deleting an anim
 
 Invalid numeric/date/identifier parameters return HTTP 400 with `field`.
 
-### 9.2 Data preprocessing and GPS noise handling
+### 8.2 Data preprocessing and GPS noise handling
 
 Before calculation, `prepareFixes`:
 
@@ -274,7 +221,7 @@ Before calculation, `prepareFixes`:
 
 Each exclusion count is reported in `raw.excluded`, so raw and calculated values are auditable.
 
-### 9.3 Raw vs calculated output
+### 8.3 Raw vs calculated output
 
 ```text
 {
@@ -304,7 +251,7 @@ Each exclusion count is reported in `raw.excluded`, so raw and calculated values
 
 `raw.attributes.reportedSpeedMps` is the **sensor-reported speed** attribute (m/s). It is distinct from calculated interval speeds, which come from Haversine distance divided by elapsed time.
 
-### 9.4 Movement statistics and formulas
+### 8.4 Movement statistics and formulas
 
 | Indicator | Formula / Method | Units |
 |---|---|---|
@@ -325,7 +272,7 @@ Each exclusion count is reported in `raw.excluded`, so raw and calculated values
 
 Daily, weekly (ISO week), and monthly series report distance, average speed (`bucket distance / bucket elapsed interval time`), observed seconds, and fix count. Buckets are derived from interval end timestamps in UTC.
 
-### 9.5 Activity statistics
+### 8.5 Activity statistics
 
 | Indicator | Method |
 |---|---|
@@ -340,7 +287,7 @@ Daily, weekly (ISO week), and monthly series report distance, average speed (`bu
 
 **Important viva point:** GPS inactivity is only a movement-threshold measure. It is **not** presented as confirmed sleeping, feeding, or resting behaviour. The API and UI both state this caveat.
 
-### 9.6 Geographical and habitat statistics
+### 8.6 Geographical and habitat statistics
 
 | Indicator | Algorithm |
 |---|---|
@@ -353,7 +300,7 @@ Daily, weekly (ISO week), and monthly series report distance, average speed (`bu
 | Elevation Statistics | Average/min/max of valid altitude readings; consecutive altitude change total gain/loss, max ascent/descent, average change |
 | Geofence Crossings | Point-in-polygon ray casting (polygon) or Haversine radius check (circle); state change outside→inside records `entry`, inside→outside records `exit` with timestamp, animal ID, device ID, geofence, coordinates |
 
-### 9.7 Geofence management
+### 8.7 Geofence management
 
 - `GET /api/gps/geofences` — list saved boundaries (admin).
 - `PUT /api/gps/geofences/:geofenceId` — create/update circle or polygon (admin).
@@ -384,14 +331,14 @@ Polygon body:
 }
 ```
 
-### 9.8 Insufficient data behaviour
+### 8.8 Insufficient data behaviour
 
 - Fewer than two usable fixes → `dataStatus: "insufficient"`, `message: "Insufficient GPS data"`.
 - Individual indicators return `null` when their prerequisites are not met (e.g., fewer than 3 distinct points for MCP/KDE, no altitude readings, no movement segments).
 - The UI prints **"Insufficient GPS data"** for missing indicators and displays a banner when overall data is insufficient.
 - No synthetic fallback values are generated anywhere.
 
-### 9.9 UI behaviour
+### 8.9 UI behaviour
 
 The **GPS Statistics** sidebar page is intentionally compact:
 
@@ -406,13 +353,12 @@ The heatmap graph uses a blue→green→yellow→red gradient, labels the hottes
 
 ---
 
-## 10. API Reference (Current)
+## 9. API Reference (Current)
 
 All endpoints are under `/api`; admin-protected endpoints require the session cookie obtained from `/login`.
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| GET | `/health` | Public | Service health |
 | POST | `/gps/location` | Public | Receive telemetry; upsert device + append history |
 | GET | `/gps/devices` | Admin | List current devices and assignments |
 | GET | `/gps/locations` | Admin | Same device rows for map/table clients |
@@ -431,7 +377,7 @@ All endpoints are under `/api`; admin-protected endpoints require the session co
 
 ---
 
-## 11. Authentication and Security
+## 10. Authentication and Security
 
 - Single admin account stored in `admin_users` with scrypt password hash (16-byte random salt, 64-byte derived key).
 - Passwords never hard-coded; first startup requires `ADMIN_EMAIL` + `ADMIN_PASSWORD` (12–256 chars); production requires `SESSION_SECRET` ≥ 32 bytes.
@@ -443,7 +389,7 @@ All endpoints are under `/api`; admin-protected endpoints require the session co
 
 ---
 
-## 12. Frontend Pages
+## 11. Frontend Pages
 
 | Page | Nav ID | Main content |
 |---|---|---|
@@ -459,7 +405,7 @@ Leaflet maps use Esri World Imagery tiles. Device markers show real coordinates;
 
 ---
 
-## 13. Testing
+## 12. Testing
 
 Command:
 
@@ -472,7 +418,7 @@ Uses Node's built-in test runner; tests use in-memory models and do not require 
 
 Current suite: **25 tests passing**
 
-- `api.test.js` — 12 tests: telemetry validation, assignment/edit/delete, history, offline marking, **statistics API + geofence CRUD**, dashboard access/health.
+- `api.test.js` — 12 tests: telemetry validation, assignment/edit/delete, history, offline marking, **statistics API + geofence CRUD**, dashboard access.
 - `gpsStatistics.test.js` — 7 tests: legacy summary, movement/activity calculations, invalid/simulated/inaccurate/duplicate/outlier filtering, insufficient data, home range/heatmap/clusters/elevation/geofence crossings, polygon crossings/turning angles.
 - `pages.test.js` — 3 tests: dashboard pages including GPS Statistics markup, `/index.html` redirect, favicon.
 - `documentDbConfig.test.js` — 1 test: missing Azure connection setting is reported safely.
@@ -491,7 +437,7 @@ Manual verification ideas for viva:
 
 ---
 
-## 14. Running the Application
+## 13. Running the Application
 
 Requirements: Node.js 22.x and npm.
 
@@ -516,7 +462,7 @@ Open `http://localhost:3000`, sign in, and use the dashboard. The standalone fro
 
 ---
 
-## 15. Likely Viva Questions & Answers
+## 14. Likely Viva Questions & Answers
 
 **Q1. Why use the Haversine formula?**  
 It computes great-circle distance between two latitude/longitude points on a sphere with radius 6,371,000 m, handling curvature well for wildlife-scale and cross-region distances without needing a flat-plane approximation.
@@ -565,7 +511,7 @@ Single-admin role model only; telemetry endpoint is unauthenticated by design; K
 
 ---
 
-## 16. Glossary
+## 15. Glossary
 
 - **Fix** — one recorded GPS point.
 - **Interval** — pair of consecutive fixes for the same device with elapsed time, Haversine distance, and computed speed.
@@ -580,4 +526,5 @@ Single-admin role model only; telemetry endpoint is unauthenticated by design; K
 - **Geofence** — predefined circle or polygon boundary for entry/exit monitoring.
 - **Raw attribute** — value reported by the device.
 - **Calculated indicator** — statistic derived by `gpsStatisticsService`.
+
 

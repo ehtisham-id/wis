@@ -1,5 +1,4 @@
 const express = require('express');
-const healthController = require('../controllers/healthController');
 const gpsController = require('../controllers/gpsController');
 const apiNotFound = require('../middleware/apiNotFound');
 const asyncHandler = require('../middleware/asyncHandler');
@@ -12,7 +11,6 @@ router.use((req, res, next) => {
   next();
 });
 
-router.get('/health', asyncHandler(healthController.getStatus));
 router.post('/gps/location', asyncHandler(gpsController.receiveTelemetry));
 router.use(requireAdmin);
 router.get('/gps/animals', asyncHandler(gpsController.listAnimals));

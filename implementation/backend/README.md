@@ -14,7 +14,7 @@ npm install
 npm start
 ```
 
-The first successful startup stores a scrypt password hash in `admin_users`; credentials are not hard-coded. Subsequent startups use that account and do not create more users. There is no public registration route. The admin dashboard and read/assignment APIs require login; `/api/gps/location` remains open for device telemetry, and `/api/health` is public. Admin sessions use an HttpOnly, SameSite=Strict cookie and expire after eight hours. The server initializes indexes for GPS and admin collections before listening on port 3000. Set `PORT` to use another port. Startup reports an error and exits if database or first-admin configuration is invalid. The tests use in-memory models and do not require Azure.
+The first successful startup stores a scrypt password hash in `admin_users`; credentials are not hard-coded. Subsequent startups use that account and do not create more users. There is no public registration route. The admin dashboard and read/assignment APIs require login; `/api/gps/location` remains open for device telemetry. Admin sessions use an HttpOnly, SameSite=Strict cookie and expire after eight hours. The server initializes indexes for GPS and admin collections before listening on port 3000. Set `PORT` to use another port. Startup reports an error and exits if database or first-admin configuration is invalid. The tests use in-memory models and do not require Azure.
 
 ### Operational logs
 
@@ -32,7 +32,6 @@ All endpoints are mounted under `/api`.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/health` | Service health |
 | POST | `/gps/location` | Upsert telemetry for a device and append a GPS history point |
 | GET | `/gps/devices` | Admin login required; list current device telemetry and animal assignments |
 | GET | `/gps/locations` | Admin login required; return device rows for map and table clients |
@@ -137,7 +136,7 @@ The dashboard refreshes device data every five seconds and provides live Animal 
 backend/
 ├── app.js
 ├── index.js
-├── controllers/       # GPS and health request handlers
+├── controllers/       # GPS request handlers
 ├── data/
 │   └── documentDb.js  # Azure connection, indexes, and persistence
 ├── exceptions/        # API error type
