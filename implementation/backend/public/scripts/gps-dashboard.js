@@ -7,6 +7,8 @@
   let fullMap;
   let selectedDeviceId = null;
   let assignmentDeviceId = null;
+  let assignmentMode = 'new';
+  let currentAnimalId = '';
   let selectedImageData = '';
   let historyLayer = null;
   let fullHistoryLayer = null;
@@ -705,28 +707,24 @@
     }
   }
 
-  function renderAnimalOptions(selectedAnimalId = '__new__') {
-    const select = document.getElementById('assignedAnimalSelect');
-    select.replaceChildren(new Option('Create new animal', '__new__'));
-    animals.forEach((animal) => {
-      select.add(new Option(`${animal.animalName} · ${animal.animalId}`, animal.animalId));
-    });
-    if (selectedAnimalId && !animals.some((animal) => animal.animalId === selectedAnimalId)) {
-      const deviceAnimal = devices.find((device) => device.animalId === selectedAnimalId);
-      if (deviceAnimal) {
-        select.add(new Option(`${deviceAnimal.animalName} · ${deviceAnimal.animalId}`, deviceAnimal.animalId));
-      }
-    }
-    select.value = selectedAnimalId || '__new__';
+  function generateAnimalId(speciesValue = '') {
+    const prefix = String(speciesValue || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() || 'ANI';
+    const usedIds = new Set([
+      ...animals.map((animal) => animal.animalId),
+      ...devices.map((device) => device.animalId).filter(Boolean),
+    ]);
+    let animalId = '';
+    do {
+      animalId = `WIS-${prefix}-${Math.floor(100000 + Math.random() * 900000)}`;
+    } while (usedIds.has(animalId));
+    return animalId;
   }
 
-  function setAnimalFormValues(animal = null) {
+  function setAnimalFormValues(animal = null, animalId = '') {
     const idInput = document.getElementById('assignedAnimalId');
-    const idGroup = document.getElementById('assignedAnimalIdGroup');
-    idGroup.hidden = Boolean(animal);
-    idInput.required = !animal;
-    idInput.disabled = Boolean(animal);
-    idInput.value = '';
+    idInput.value = animal ? animal.animalId : animalId;
+    idInput.readOnly = true;
+    idInput.required = false;
     document.getElementById('assignedAnimalName').value = animal?.animalName || '';
     document.getElementById('assignedSpecies').value = animal?.species || '';
     document.getElementById('assignedBreed').value = animal?.breed || '';
@@ -744,23 +742,37 @@
     document.getElementById('assignedImageFile').value = '';
   }
 
-  function handleAnimalSelection() {
-    const animalId = document.getElementById('assignedAnimalSelect').value;
-    const animal = animals.find((item) => item.animalId === animalId);
-    setAnimalFormValues(animal || null);
-  }
-
   function openAssignment(deviceId) {
     const device = devices.find((item) => item.deviceId === deviceId);
     if (!device) return;
     assignmentDeviceId = deviceId;
     selectedDeviceId = deviceId;
-    document.getElementById('assignmentTitle').textContent = 'Assign Animal to GPS Device';
-    document.getElementById('assignmentDeviceLabel').textContent = `GPS device: ${device.deviceId}`;
-    const select = document.getElementById('assignedAnimalSelect');
-    select.disabled = false;
-    renderAnimalOptions(device.animalId || '__new__');
-    handleAnimalSelection();
+    const existingAnimal = device.animalId
+      ? (animals.find((item) => item.animalId === device.animalId) || {
+        animalId: device.animalId,
+        animalName: device.animalName,
+        species: device.species,
+        breed: device.breed,
+        gender: device.gender,
+        age: device.age,
+        weight: device.weight,
+        imageUrl: device.imageUrl,
+      })
+      : null;
+    if (existingAnimal) {
+      assignmentMode = 'edit';
+      currentAnimalId = existingAnimal.animalId;
+      document.getElementById('assignmentTitle').textContent = 'Edit Animal for GPS Device';
+      document.getElementById('assignmentDeviceLabel').textContent = `GPS device: ${device.deviceId}`;
+      setAnimalFormValues(existingAnimal);
+    } else {
+      assignmentMode = 'new';
+      currentAnimalId = generateAnimalId();
+      document.getElementById('assignmentTitle').textContent = 'Assign Animal to GPS Device';
+      document.getElementById('assignmentDeviceLabel').textContent =
+        `GPS device: ${device.deviceId} · new animal ID generated automatically`;
+      setAnimalFormValues(null, currentAnimalId);
+    }
     document.getElementById('animalAssignmentModal').classList.add('open');
   }
 
@@ -768,12 +780,11 @@
     const animal = animals.find((item) => item.animalId === animalId);
     if (!animal) return;
     assignmentDeviceId = null;
+    assignmentMode = 'edit';
+    currentAnimalId = animal.animalId;
     document.getElementById('assignmentTitle').textContent = 'Edit Animal Record';
     document.getElementById('assignmentDeviceLabel').textContent =
       animal.deviceIds.length ? `Linked GPS devices: ${animal.deviceIds.join(', ')}` : 'This animal is not currently linked to a GPS device.';
-    const select = document.getElementById('assignedAnimalSelect');
-    renderAnimalOptions(animalId);
-    select.disabled = true;
     setAnimalFormValues(animal);
     document.getElementById('animalAssignmentModal').classList.add('open');
   }
@@ -781,11 +792,8 @@
   async function saveAssignment(event) {
     event.preventDefault();
     const button = document.getElementById('saveAnimalAssignment');
-    const selectedAnimalId = document.getElementById('assignedAnimalSelect').value;
     const payload = {
-      animalId: selectedAnimalId === '__new__'
-        ? document.getElementById('assignedAnimalId').value.trim()
-        : selectedAnimalId,
+      animalId: currentAnimalId || document.getElementById('assignedAnimalId').value.trim(),
       animalName: document.getElementById('assignedAnimalName').value.trim(),
       species: document.getElementById('assignedSpecies').value,
       breed: document.getElementById('assignedBreed').value.trim(),
@@ -982,7 +990,11 @@
     if (event.target.id === 'animalAssignmentModal') event.currentTarget.classList.remove('open');
   });
   document.getElementById('animalAssignmentForm').addEventListener('submit', saveAssignment);
-  document.getElementById('assignedAnimalSelect').addEventListener('change', handleAnimalSelection);
+  document.getElementById('assignedSpecies').addEventListener('change', (event) => {
+    if (assignmentMode !== 'new') return;
+    currentAnimalId = generateAnimalId(event.target.value);
+    document.getElementById('assignedAnimalId').value = currentAnimalId;
+  });
 
   document.getElementById('assignedImageFile').addEventListener('change', (event) => {
     const file = event.target.files[0];

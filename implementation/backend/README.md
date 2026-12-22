@@ -20,6 +20,15 @@ The first successful startup stores a scrypt password hash in `admin_users`; cre
 
 The backend writes structured JSON events to stdout for HTTP request completion/aborts, server lifecycle and failures, authentication outcomes, accepted telemetry, animal assignments, and devices marked offline. Azure App Service can collect these through its application log stream. Request bodies, passwords, cookies, session tokens, GPS coordinates, and raw database error messages are not logged.
 
+To recreate the initial admin on an empty database, or reset it after clearing collections, run:
+
+```powershell
+npm run seed:admin
+npm run seed:admin -- --reset
+```
+
+The script reads `ADMIN_EMAIL` and `ADMIN_PASSWORD` from the local `.env` (gitignored) and does not log secrets.
+
 Run the tests with:
 
 ```powershell

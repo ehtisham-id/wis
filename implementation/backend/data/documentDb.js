@@ -196,6 +196,18 @@ async function createInitialAdmin(admin) {
   return collection.findOne({ _id: 'admin' });
 }
 
+async function upsertInitialAdmin(admin) {
+  if (!database) return null;
+  const collection = database.collection('admin_users');
+  const { _id, ...fields } = admin;
+  await collection.updateOne(
+    { _id: 'admin' },
+    { $set: fields, $setOnInsert: { _id: 'admin' } },
+    { upsert: true },
+  );
+  return collection.findOne({ _id: 'admin' });
+}
+
 async function findAdminByEmail(email) {
   if (!database) return null;
   return database.collection('admin_users').findOne({ _id: 'admin', email });
@@ -287,6 +299,7 @@ module.exports = {
   markGpsDevicesOffline,
   upsertGpsAnimal,
   upsertGpsGeofence,
+  upsertInitialAdmin,
   updateGpsAssignment,
   upsertGpsTelemetry,
 };

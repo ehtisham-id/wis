@@ -12,9 +12,15 @@ async function createInitialAdmin(admin) {
   return memoryAdmin;
 }
 
+async function saveInitialAdmin(admin) {
+  if (documentDb.getDatabase()) return documentDb.upsertInitialAdmin(admin);
+  memoryAdmin = { _id: 'admin', ...admin };
+  return memoryAdmin;
+}
+
 async function findByEmail(email) {
   if (documentDb.getDatabase()) return documentDb.findAdminByEmail(email);
   return memoryAdmin?.email === email ? memoryAdmin : null;
 }
 
-module.exports = { createInitialAdmin, findByEmail, findInitialAdmin };
+module.exports = { createInitialAdmin, findByEmail, findInitialAdmin, saveInitialAdmin };

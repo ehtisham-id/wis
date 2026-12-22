@@ -150,6 +150,7 @@ module.exports = {
   cookieName,
   cookieOptions,
   createSessionToken,
+  hashPassword,
   initialize,
   verifySession,
 };
