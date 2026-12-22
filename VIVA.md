@@ -215,7 +215,7 @@ Existing device IDs, animal IDs, and GPS history are preserved. Deleting an anim
 ### 7.6 Frontend
 
 - **`gps-dashboard.js`** — 5-second device refresh, animal/device tables, assignment modal, live Leaflet maps (`gpsMap`, `gpsMapFull`), route history, speed chart (SVG), CSV report, map history polyline, exposes `window.WIS_GPS_DASHBOARD` for the statistics script.
-- **`gps-statistics.js`** — GPS Statistics page: animal/date/configurable parameter filters, raw vs calculated displays, daily/weekly/monthly tables, activity stats, home range/elevation/geofence results, heatmap table, frequent-location table, geofence create/delete form, heatmap rectangle overlay on the existing Live Map with count/time-weighted colour gradient and legend.
+- **`gps-statistics.js`** — GPS Statistics page: single animal-or-device dropdown, date-range and section chips, raw vs calculated displays, key indicators, daily/weekly/monthly tables, activity stats, home range/elevation results, in-page canvas heatmap graph with cell labels, heatmap table, frequent-location table, PDF report generation, and heatmap overlay (rectangles + markers) on the existing Live Map with count/time-weighted colour gradient and legend.
 - **`statistics.ejs`** — markup included in `views/index.ejs`; nav item in `partials/sidebar.ejs`; map legend in `pages/map.ejs`; styles appended to `dashboard.css`.
 
 ---
@@ -393,17 +393,16 @@ Polygon body:
 
 ### 9.9 UI behaviour
 
-The **GPS Statistics** sidebar page provides:
+The **GPS Statistics** sidebar page is intentionally compact:
 
-1. Animal selector, from/to date inputs, movement threshold, minimum stop duration, max accuracy, outlier speed cap, heatmap cell size.
-2. Raw GPS record summary with exclusion counts.
-3. Movement statistics cards and daily/weekly/monthly tables.
-4. Activity statistics with the behaviour caveat note.
-5. Geographical cards (MCP 100%, MCP 95%, 50% KDE, heatmap cells, clusters, geofences), projection note, heatmap table, frequent-location table, elevation cards, geofence summary/crossings table.
-6. Heatmap metric selector (observation count vs estimated time spent), **Show heatmap on Live Map** and **Clear map overlay**.
-7. Geofence creation form (circle/polygon) and delete list.
+1. One **Select animal or device** dropdown (animals and devices in optgroups).
+2. Date-range chips: All time, Last 24 hours, Last 7 days, Last 30 days.
+3. Section chips: Overview, Movement, Activity, Habitat.
+4. Overview shows the raw GPS record summary, key indicators, and an in-page **GPS location heatmap graph** (canvas) with cell observation counts and estimated time labels, plus a heatmap metric chip pair (Observation count / Estimated time spent), **Show on Live Map**, and **Clear map overlay**.
+5. Movement shows indicator cards and daily/weekly/monthly tables; Activity shows activity cards and the behaviour caveat; Habitat shows home range, frequent locations, and elevation.
+6. **Download PDF** generates a multi-page report with raw summary, key indicators, the heatmap graph image, movement/activity/geography values, series tables, and frequent locations.
 
-The heatmap is drawn as coloured Leaflet rectangles on the existing `gpsMapFull` map with a colour-gradient legend and popups; the map switches to Live Map and fits the heatmap bounds.
+The heatmap graph uses a blue→green→yellow→red gradient, labels the hottest cells with observation count and estimated minutes, and marks frequent-location centres. The same heatmap is drawn as coloured Leaflet rectangles plus circle markers on the existing `gpsMapFull` map with a legend and popups; the map switches to Live Map and fits the heatmap bounds.
 
 ---
 

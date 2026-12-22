@@ -62,11 +62,13 @@ test('renders useful monitoring tabs without demo, developer, or API-explorer se
   assert.match(html, /id="gpsSpeedChart"/);
   assert.match(html, /id="historyAverageSpeed"/);
   assert.match(html, /id="gpsAverageSpeed"/);
-  assert.match(html, /id="statisticsAnimalSelect"/);
+  assert.match(html, /id="statisticsTargetSelect"/);
   assert.match(html, /id="statisticsMovementStats"/);
-  assert.match(html, /id="statisticsHeatmapTable"/);
-  assert.match(html, /id="geofenceForm"/);
+  assert.match(html, /id="statisticsHeatmapCanvas"/);
+  assert.match(html, /id="downloadStatisticsPdfBtn"/);
+  assert.match(html, /id="statisticsRangeChips"/);
   assert.match(html, /\/scripts\/gps-statistics\.js/);
+  assert.doesNotMatch(html, /Geofences &amp; crossings|data-panel="geofences"/);
   assert.match(html, /id="assignedAnimalSelect"/);
   assert.match(html, /id="assignedSpecies"/);
   assert.match(html, /value="Tiger">Tiger<\/option>/);

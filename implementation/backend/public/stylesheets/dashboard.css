@@ -847,3 +847,26 @@
       .gps-stats-series-grid { grid-template-columns: 1fr; }
       .gps-heatmap-legend { width: 145px; }
     }
+
+    /* Simplified statistics controls, chips, panels and heatmap graph */
+    .gps-stats-control-card { padding: 1rem; display: grid; gap: .75rem; }
+    .gps-stats-control-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+    .gps-stats-control-row .form-label { margin: 0; font-weight: 600; }
+    .gps-stats-control-row .form-select { min-width: 280px; max-width: 100%; }
+    .gps-chip-row { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
+    .gps-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .42rem .75rem; border: 1px solid #dce5e0; border-radius: 999px; background: #fff; color: #405347; font: inherit; font-size: .74rem; font-weight: 600; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+    .gps-chip:hover { border-color: #388652; background: #edf6f0; color: #267343; }
+    .gps-chip.active { border-color: #278044; background: #278044; color: #fff; }
+    .gps-stats-panel { display: none; flex-direction: column; gap: .9rem; }
+    .gps-stats-panel.active { display: flex; }
+    .gps-heatmap-graph-wrap { position: relative; padding: .25rem 1rem .75rem; }
+    .gps-heatmap-canvas { display: block; width: 100%; height: auto; border: 1px solid #e6ece8; border-radius: 10px; background: #fff; }
+    .gps-heatmap-graph-empty { position: absolute; inset: .25rem 1rem .75rem; display: grid; place-items: center; border: 1px solid #e6ece8; border-radius: 10px; background: rgba(248,250,249,.95); color: #718078; font-size: .85rem; }
+    .gps-heatmap-graph-empty[hidden] { display: none; }
+    .gps-geofence-details { margin: 0 1rem .75rem; border: 1px solid #e6ece8; border-radius: 8px; background: #f8faf9; }
+    .gps-geofence-details summary { padding: .7rem .8rem; color: #2d5b40; font-size: .78rem; font-weight: 600; cursor: pointer; list-style: none; display: flex; align-items: center; gap: .4rem; }
+    .gps-geofence-details summary::-webkit-details-marker { display: none; }
+    .gps-geofence-details .gps-geofence-form { padding: .25rem .8rem .75rem; }
+    .gps-heatmap-canvas { max-height: 520px; object-fit: contain; }
+    .gps-stats-heatmap-controls .gps-chip-row { margin-right: auto; }
+    .gps-stats-heatmap-controls .filter-btn { white-space: nowrap; }

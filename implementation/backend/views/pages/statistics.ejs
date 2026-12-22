@@ -1,86 +1,104 @@
 <section class="page" id="page-statistics">
   <div class="page-header">
     <div><h2>GPS Statistical Analytics</h2><p>Calculated from recorded GPS telemetry only. Raw GPS attributes are separated from derived statistical indicators.</p></div>
-    <div class="page-header-actions"><button class="filter-btn" id="statisticsRefreshBtn" type="button"><i class="fas fa-calculator"></i> Calculate</button></div>
+    <div class="page-header-actions">
+      <button class="filter-btn" id="statisticsRefreshBtn" type="button"><i class="fas fa-sync"></i> Refresh</button>
+      <button class="filter-btn" id="downloadStatisticsPdfBtn" type="button"><i class="fas fa-file-pdf"></i> Download PDF</button>
+    </div>
   </div>
-  <section class="card gps-stats-filter-card">
-    <form id="statisticsFilterForm" class="gps-stats-filters">
-      <div class="form-group"><label class="form-label" for="statisticsAnimalSelect">Animal</label><select class="form-select" id="statisticsAnimalSelect"><option value="">All animals</option></select></div>
-      <div class="form-group"><label class="form-label" for="statisticsFrom">From date</label><input class="form-input" id="statisticsFrom" type="date"></div>
-      <div class="form-group"><label class="form-label" for="statisticsTo">To date</label><input class="form-input" id="statisticsTo" type="date"></div>
-      <div class="form-group"><label class="form-label" for="statisticsSpeedThreshold">Movement threshold (km/h)</label><input class="form-input" id="statisticsSpeedThreshold" type="number" min="0" max="300" step="0.1" value="0.5"></div>
-      <div class="form-group"><label class="form-label" for="statisticsMinStop">Minimum stop (min)</label><input class="form-input" id="statisticsMinStop" type="number" min="0" max="10080" step="0.5" value="5"></div>
-      <div class="form-group"><label class="form-label" for="statisticsAccuracy">Max accuracy (m)</label><input class="form-input" id="statisticsAccuracy" type="number" min="0" max="100000" step="1" value="100"></div>
-      <div class="form-group"><label class="form-label" for="statisticsMaxSpeed">Outlier speed cap (km/h)</label><input class="form-input" id="statisticsMaxSpeed" type="number" min="1" max="1000" step="1" value="150"></div>
-      <div class="form-group"><label class="form-label" for="statisticsGridSize">Heatmap cell size (km)</label><input class="form-input" id="statisticsGridSize" type="number" min="0.001" max="100" step="0.1" value="1"></div>
-      <div class="form-group gps-stats-filter-actions"><button class="btn-primary" type="submit"><i class="fas fa-calculator"></i> Apply filters</button></div>
-    </form>
+
+  <section class="card gps-stats-control-card">
+    <div class="gps-stats-control-row">
+      <label class="form-label" for="statisticsTargetSelect">Select animal or device</label>
+      <select class="form-select" id="statisticsTargetSelect"><option value="">All animals &amp; devices</option></select>
+    </div>
+    <div class="gps-chip-row" id="statisticsRangeChips" role="group" aria-label="Date range">
+      <button type="button" class="gps-chip active" data-range="all">All time</button>
+      <button type="button" class="gps-chip" data-range="24h">Last 24 hours</button>
+      <button type="button" class="gps-chip" data-range="7d">Last 7 days</button>
+      <button type="button" class="gps-chip" data-range="30d">Last 30 days</button>
+    </div>
+    <div class="gps-chip-row" id="statisticsSectionChips" role="tablist" aria-label="Statistics sections">
+      <button type="button" class="gps-chip active" data-panel="overview">Overview</button>
+      <button type="button" class="gps-chip" data-panel="movement">Movement</button>
+      <button type="button" class="gps-chip" data-panel="activity">Activity</button>
+      <button type="button" class="gps-chip" data-panel="habitat">Habitat</button>
+    </div>
   </section>
-  <div id="statisticsStatus" class="gps-stats-status">Select filters and calculate statistics from recorded GPS fixes.</div>
+
+  <div id="statisticsStatus" class="gps-stats-status">Select an animal or device to calculate statistics from recorded GPS fixes.</div>
   <div id="statisticsInsufficient" class="gps-stats-insufficient" hidden>Insufficient GPS data</div>
+
   <div id="statisticsContent" hidden>
-    <section class="card gps-stats-card">
-      <div class="card-header"><div class="card-title"><i class="fas fa-database"></i> Raw GPS record summary</div><span class="card-action">Raw attributes — not calculated indicators</span></div>
-      <div class="stats-row gps-stats-grid" id="statisticsRawSummary"></div>
-      <p class="gps-stats-note" id="statisticsExclusions"></p>
-    </section>
-    <section class="card gps-stats-card">
-      <div class="card-header"><div class="card-title"><i class="fas fa-route"></i> Movement statistics</div><span class="card-action">Calculated indicators</span></div>
-      <div class="stats-row gps-stats-grid" id="statisticsMovementStats"></div>
-    </section>
-    <section class="card gps-stats-card">
-      <div class="card-header"><div class="card-title"><i class="fas fa-calendar-days"></i> Distance and speed by period</div><span class="card-action">Daily · Weekly · Monthly</span></div>
-      <div class="gps-stats-series-grid">
-        <div><h4>Daily distance</h4><div class="gps-stats-table-wrap" id="statisticsDailySeries"></div></div>
-        <div><h4>Weekly distance</h4><div class="gps-stats-table-wrap" id="statisticsWeeklySeries"></div></div>
-        <div><h4>Monthly distance</h4><div class="gps-stats-table-wrap" id="statisticsMonthlySeries"></div></div>
-      </div>
-    </section>
-    <section class="card gps-stats-card">
-      <div class="card-header"><div class="card-title"><i class="fas fa-person-running"></i> Activity statistics</div><span class="card-action">Configurable threshold & stop duration</span></div>
-      <div class="stats-row gps-stats-grid" id="statisticsActivityStats"></div>
-      <p class="gps-stats-warning" id="statisticsActivityNote"></p>
-    </section>
-    <section class="card gps-stats-card">
-      <div class="card-header"><div class="card-title"><i class="fas fa-draw-polygon"></i> Geographical &amp; habitat statistics</div><span class="card-action">Projected CRS · Haversine distance</span></div>
-      <div class="stats-row gps-stats-grid" id="statisticsGeographyStats"></div>
-      <p class="gps-stats-note" id="statisticsProjectionNote"></p>
-    </section>
-    <section class="card gps-stats-card">
-      <div class="card-header"><div class="card-title"><i class="fas fa-fire"></i> GPS location heatmap</div><span class="card-action">Observation counts &amp; time-weighted dwell</span></div>
-      <div class="gps-stats-heatmap-controls">
-        <label class="form-label" for="statisticsHeatmapMetric">Heatmap metric</label>
-        <select class="form-select" id="statisticsHeatmapMetric"><option value="count">Observation count</option><option value="time">Time spent (estimated)</option></select>
-        <button class="filter-btn" id="statisticsShowHeatmapBtn" type="button"><i class="fas fa-map"></i> Show heatmap on Live Map</button>
-        <button class="filter-btn" id="statisticsClearHeatmapBtn" type="button"><i class="fas fa-eraser"></i> Clear map overlay</button>
-      </div>
-      <p class="gps-stats-note" id="statisticsHeatmapSummary"></p>
-      <div class="gps-stats-table-wrap" id="statisticsHeatmapTable"></div>
-    </section>
-    <section class="card gps-stats-card">
-      <div class="card-header"><div class="card-title"><i class="fas fa-location-dot"></i> Frequently visited locations</div><span class="card-action">Spatial clusters of repeated GPS observations</span></div>
-      <div class="gps-stats-table-wrap" id="statisticsFrequentLocations"></div>
-    </section>
-    <section class="card gps-stats-card">
-      <div class="card-header"><div class="card-title"><i class="fas fa-mountain-sun"></i> Elevation statistics</div><span class="card-action">Raw altitude readings and calculated change</span></div>
-      <div class="stats-row gps-stats-grid" id="statisticsElevationStats"></div>
-    </section>
-    <section class="card gps-stats-card">
-      <div class="card-header"><div class="card-title"><i class="fas fa-shield-halved"></i> Geofences &amp; crossings</div><span class="card-action">Predefined geographical boundaries</span></div>
-      <form id="geofenceForm" class="gps-geofence-form">
-        <input class="form-input" id="geofenceIdInput" placeholder="Geofence ID" required pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,99}" title="Use letters, numbers, periods, underscores, or hyphens.">
-        <input class="form-input" id="geofenceNameInput" placeholder="Boundary name" required maxlength="120">
-        <select class="form-select" id="geofenceTypeSelect"><option value="circle">Circle</option><option value="polygon">Polygon</option></select>
-        <input class="form-input" id="geofenceLatInput" type="number" step="any" min="-90" max="90" placeholder="Latitude" required>
-        <input class="form-input" id="geofenceLonInput" type="number" step="any" min="-180" max="180" placeholder="Longitude" required>
-        <input class="form-input" id="geofenceRadiusInput" type="number" step="any" min="0.001" max="5000" placeholder="Radius (km)" value="1">
-        <input class="form-input" id="geofenceVerticesInput" placeholder="Polygon vertices: lat,lon; lat,lon; lat,lon" hidden>
-        <button class="filter-btn" type="submit"><i class="fas fa-plus"></i> Save geofence</button>
-      </form>
-      <p class="gps-stats-note" id="geofenceFormHelp">Circle uses the latitude, longitude and radius fields. Polygon uses latitude, longitude and the vertices field.</p>
-      <div id="geofenceList" class="gps-geofence-list"></div>
-      <p class="gps-stats-note" id="statisticsGeofenceSummary"></p>
-      <div class="gps-stats-table-wrap" id="statisticsGeofenceCrossings"></div>
-    </section>
+    <div class="gps-stats-panel active" data-stats-panel="overview">
+      <section class="card gps-stats-card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-database"></i> Raw GPS record summary</div><span class="card-action">Raw attributes — not calculated indicators</span></div>
+        <div class="stats-row gps-stats-grid" id="statisticsRawSummary"></div>
+        <p class="gps-stats-note" id="statisticsExclusions"></p>
+      </section>
+
+      <section class="card gps-stats-card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-chart-pie"></i> Key indicators</div><span class="card-action">Calculated from valid fixes</span></div>
+        <div class="stats-row gps-stats-grid" id="statisticsOverviewStats"></div>
+      </section>
+
+      <section class="card gps-stats-card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-fire"></i> GPS location heatmap graph</div><span class="card-action">Colour shows location concentration</span></div>
+        <div class="gps-stats-heatmap-controls">
+          <div class="gps-chip-row" id="statisticsHeatmapMetricChips" role="group" aria-label="Heatmap metric">
+            <button type="button" class="gps-chip active" data-metric="count">Observation count</button>
+            <button type="button" class="gps-chip" data-metric="time">Estimated time spent</button>
+          </div>
+          <button class="filter-btn" id="statisticsShowHeatmapBtn" type="button"><i class="fas fa-map"></i> Show on Live Map</button>
+          <button class="filter-btn" id="statisticsClearHeatmapBtn" type="button"><i class="fas fa-eraser"></i> Clear map overlay</button>
+        </div>
+        <p class="gps-stats-note" id="statisticsHeatmapSummary"></p>
+        <div class="gps-heatmap-graph-wrap">
+          <canvas id="statisticsHeatmapCanvas" class="gps-heatmap-canvas" width="1000" height="460" role="img" aria-label="GPS location heatmap graph"></canvas>
+          <div class="gps-heatmap-graph-empty" id="statisticsHeatmapGraphEmpty" hidden>Insufficient GPS data</div>
+        </div>
+        <div class="gps-stats-table-wrap" id="statisticsHeatmapTable"></div>
+      </section>
+    </div>
+
+    <div class="gps-stats-panel" data-stats-panel="movement">
+      <section class="card gps-stats-card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-route"></i> Movement statistics</div><span class="card-action">Calculated indicators</span></div>
+        <div class="stats-row gps-stats-grid" id="statisticsMovementStats"></div>
+      </section>
+      <section class="card gps-stats-card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-calendar-days"></i> Distance and speed by period</div><span class="card-action">Daily · Weekly · Monthly</span></div>
+        <div class="gps-stats-series-grid">
+          <div><h4>Daily distance</h4><div class="gps-stats-table-wrap" id="statisticsDailySeries"></div></div>
+          <div><h4>Weekly distance</h4><div class="gps-stats-table-wrap" id="statisticsWeeklySeries"></div></div>
+          <div><h4>Monthly distance</h4><div class="gps-stats-table-wrap" id="statisticsMonthlySeries"></div></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="gps-stats-panel" data-stats-panel="activity">
+      <section class="card gps-stats-card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-person-running"></i> Activity statistics</div><span class="card-action">Movement threshold &amp; minimum stop duration</span></div>
+        <div class="stats-row gps-stats-grid" id="statisticsActivityStats"></div>
+        <p class="gps-stats-warning" id="statisticsActivityNote"></p>
+      </section>
+    </div>
+
+    <div class="gps-stats-panel" data-stats-panel="habitat">
+      <section class="card gps-stats-card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-draw-polygon"></i> Home range &amp; habitat</div><span class="card-action">UTM projection · Haversine distance</span></div>
+        <div class="stats-row gps-stats-grid" id="statisticsGeographyStats"></div>
+        <p class="gps-stats-note" id="statisticsProjectionNote"></p>
+      </section>
+      <section class="card gps-stats-card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-location-dot"></i> Frequently visited locations</div><span class="card-action">Repeated-location clusters</span></div>
+        <div class="gps-stats-table-wrap" id="statisticsFrequentLocations"></div>
+      </section>
+      <section class="card gps-stats-card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-mountain-sun"></i> Elevation statistics</div><span class="card-action">Raw altitude readings and calculated change</span></div>
+        <div class="stats-row gps-stats-grid" id="statisticsElevationStats"></div>
+      </section>
+    </div>
   </div>
 </section>
+

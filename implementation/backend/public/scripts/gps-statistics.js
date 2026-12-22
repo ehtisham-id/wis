@@ -19,7 +19,7 @@
   let initialized = false;
   let currentStatistics = null;
   let heatmapLayer = null;
-  let geofences = [];
+  let activeRange = 'all';
 
   const element = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -129,23 +129,21 @@
 
   function buildQueryString() {
     const params = new URLSearchParams();
-    const animalId = byId('statisticsAnimalSelect')?.value;
-    if (animalId) params.set('animalId', animalId);
-    const fromValue = byId('statisticsFrom')?.value;
-    if (fromValue) params.set('from', new Date(`${fromValue}T00:00:00`).toISOString());
-    const toValue = byId('statisticsTo')?.value;
-    if (toValue) params.set('to', new Date(`${toValue}T23:59:59.999`).toISOString());
-    const numberFields = [
-      ['statisticsSpeedThreshold', 'speedThresholdKmh'],
-      ['statisticsMinStop', 'minStopMinutes'],
-      ['statisticsAccuracy', 'accuracyMaxM'],
-      ['statisticsMaxSpeed', 'maxSpeedKmh'],
-      ['statisticsGridSize', 'gridSizeKm'],
-    ];
-    numberFields.forEach(([elementId, parameter]) => {
-      const value = byId(elementId)?.value;
-      if (value !== undefined && value !== '') params.set(parameter, value);
-    });
+    const target = byId('statisticsTargetSelect')?.value || '';
+    if (target.startsWith('animal:')) params.set('animalId', target.slice('animal:'.length));
+    else if (target.startsWith('device:')) params.set('deviceId', target.slice('device:'.length));
+    if (activeRange !== 'all') {
+      const rangeMs = {
+        '24h': 24 * 60 * 60 * 1000,
+        '7d': 7 * 24 * 60 * 60 * 1000,
+        '30d': 30 * 24 * 60 * 60 * 1000,
+      }[activeRange];
+      if (rangeMs) {
+        const now = Date.now();
+        params.set('from', new Date(now - rangeMs).toISOString());
+        params.set('to', new Date(now).toISOString());
+      }
+    }
     return params.toString();
   }
 
@@ -232,14 +230,12 @@
     const geography = data.calculated.geography;
     const homeRange = geography.homeRange;
     const elevation = geography.elevation;
-    const crossings = geography.geofenceCrossings;
     renderStatCards('statisticsGeographyStats', [
       { label: 'Home Range — 100% MCP', value: formatKm2(homeRange.mcp100Km2), sub: `${homeRange.mcp100HullPointCount} hull points` },
       { label: 'Home Range — 95% MCP', value: formatKm2(homeRange.mcp95Km2), sub: `${homeRange.mcp95HullPointCount} hull points` },
       { label: 'Core Home Range — 50% KDE', value: formatKm2(homeRange.coreHomeRange50KdeKm2), sub: `Bandwidth ${displayValue(homeRange.kdeBandwidthKm, (value) => `${value.toFixed(3)} km`)}` },
       { label: 'Heatmap Grid Cells', value: geography.heatmap.cellCount ? String(geography.heatmap.cellCount) : insufficientText, sub: `${geography.heatmap.gridSizeKm} km grid` },
       { label: 'Frequent Locations', value: geography.frequentlyVisitedLocations.length ? String(geography.frequentlyVisitedLocations.length) : '0', sub: 'Repeated-location clusters' },
-      { label: 'Geofence Entries / Exits', value: crossings.geofenceCount ? `${crossings.entryCount} / ${crossings.exitCount}` : 'No geofences', sub: `${crossings.geofenceCount} boundaries` },
     ]);
     const projectionNote = byId('statisticsProjectionNote');
     if (projectionNote) {
@@ -249,7 +245,6 @@
     renderElevation(elevation);
     renderHeatmapTable(geography.heatmap);
     renderFrequentLocations(geography.frequentlyVisitedLocations);
-    renderGeofenceCrossings(crossings);
   }
 
   function renderElevation(elevation) {
@@ -268,8 +263,11 @@
   function renderHeatmapTable(heatmap) {
     const summary = byId('statisticsHeatmapSummary');
     if (summary) {
+      const hottest = heatmap.cells[0];
       summary.textContent = heatmap.cells.length
-        ? `${heatmap.cellCount} occupied cells at ${heatmap.gridSizeKm} km grid resolution. Time-weighted values estimate dwell time by splitting each valid interval between its start and end cells.`
+        ? `${heatmap.cellCount} occupied cell(s) at ${heatmap.gridSizeKm} km grid resolution. ` +
+          (hottest ? `Hottest cell: ${hottest.observationCount} observations, estimated ${Number(hottest.timeMinutes).toFixed(1)} min. ` : '') +
+          'Time-weighted values split each valid interval between its start and end cells.'
         : 'No heatmap cells are available for the selected filters.';
     }
     const rows = (heatmap.cells || []).slice(0, 100).map((cell, index) => [
@@ -300,27 +298,182 @@
     );
   }
 
-  function renderGeofenceCrossings(crossings) {
-    const summary = byId('statisticsGeofenceSummary');
-    if (summary) {
-      summary.textContent = crossings.geofenceCount
-        ? `${crossings.geofenceCount} geofence(s) evaluated: ${crossings.entryCount} entries, ${crossings.exitCount} exits.`
-        : 'No geofences defined. Add a predefined boundary above to count entries and exits.';
-    }
-    const rows = (crossings.crossings || []).map((crossing) => [
-      formatTimestamp(crossing.timestamp),
-      crossing.geofenceName,
-      crossing.type,
-      crossing.animalId || '—',
-      crossing.deviceId,
-      formatCoordinates(crossing.latitude, crossing.longitude),
+  function renderOverview(data) {
+    const movement = data.calculated.movement;
+    const activity = data.calculated.activity;
+    const geography = data.calculated.geography;
+    const hasIntervals = movement.speedSampleCount > 0;
+    renderStatCards('statisticsOverviewStats', [
+      { label: 'Average Speed', value: displayValue(movement.averageSpeedKmh, (value) => `${value.toFixed(2)} km/h`) },
+      { label: 'Maximum Speed', value: displayValue(movement.maximumSpeedKmh, (value) => `${value.toFixed(2)} km/h`) },
+      { label: 'Total Distance', value: formatKm(movement.totalDistanceKm) },
+      { label: 'Active Time', value: hasIntervals ? formatHoursMinutes(activity.activeTimeSeconds) : insufficientText },
+      { label: 'Movement Ratio', value: hasIntervals ? formatPercent(activity.movementRatioPercent) : insufficientText },
+      { label: 'Home Range — 100% MCP', value: formatKm2(geography.homeRange.mcp100Km2) },
+      { label: 'Core Home Range — 50% KDE', value: formatKm2(geography.homeRange.coreHomeRange50KdeKm2) },
+      { label: 'Frequent Locations', value: geography.frequentlyVisitedLocations.length ? String(geography.frequentlyVisitedLocations.length) : '0' },
     ]);
-    renderTable(
-      'statisticsGeofenceCrossings',
-      ['Timestamp', 'Geofence', 'Type', 'Animal ID', 'Device ID', 'Location'],
-      rows,
-      crossings.geofenceCount ? 'No geofence crossings recorded for these filters.' : 'No geofences defined.',
+  }
+
+  function getHeatmapMetric() {
+    const activeChip = document.querySelector('#statisticsHeatmapMetricChips .gps-chip.active');
+    return activeChip?.dataset.metric === 'time' ? 'time' : 'count';
+  }
+
+  function drawHeatmapGraph() {
+    const canvas = byId('statisticsHeatmapCanvas');
+    if (!canvas) return;
+    const empty = byId('statisticsHeatmapGraphEmpty');
+    const ctx = canvas.getContext('2d');
+    const width = canvas.width;
+    const height = canvas.height;
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    const heatmap = currentStatistics?.calculated?.geography?.heatmap;
+    const cells = heatmap?.cells || [];
+    if (!cells.length) {
+      if (empty) empty.hidden = false;
+      return;
+    }
+    const metric = getHeatmapMetric();
+    const valueOf = (cell) => metric === 'time' ? Number(cell.timeSeconds) || 0 : Number(cell.observationCount) || 0;
+    const maximum = Math.max(...cells.map(valueOf), 0);
+    if (!(maximum > 0)) {
+      if (empty) empty.hidden = false;
+      return;
+    }
+    if (empty) empty.hidden = true;
+
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+    let minLon = Infinity;
+    let maxLon = -Infinity;
+    cells.forEach((cell) => {
+      const [[south, west], [north, east]] = cell.bounds;
+      minLat = Math.min(minLat, south);
+      maxLat = Math.max(maxLat, north);
+      minLon = Math.min(minLon, west);
+      maxLon = Math.max(maxLon, east);
+    });
+    const latSpan = Math.max(maxLat - minLat, 0.001);
+    const lonSpan = Math.max(maxLon - minLon, 0.001);
+    const padLat = latSpan * 0.18;
+    const padLon = lonSpan * 0.18;
+    const plotLeft = 64;
+    const plotRight = width - 154;
+    const plotTop = 64;
+    const plotBottom = height - 42;
+    const xOf = (longitude) => plotLeft + ((longitude - (minLon - padLon)) / (lonSpan + padLon * 2)) * (plotRight - plotLeft);
+    const yOf = (latitude) => plotBottom - ((latitude - (minLat - padLat)) / (latSpan + padLat * 2)) * (plotBottom - plotTop);
+
+    ctx.fillStyle = '#f7faf8';
+    ctx.fillRect(plotLeft, plotTop, plotRight - plotLeft, plotBottom - plotTop);
+    ctx.strokeStyle = '#e2ebe6';
+    ctx.lineWidth = 1;
+    for (let step = 1; step < 4; step += 1) {
+      const y = plotTop + ((plotBottom - plotTop) * step) / 4;
+      ctx.beginPath();
+      ctx.moveTo(plotLeft, y);
+      ctx.lineTo(plotRight, y);
+      ctx.stroke();
+      const x = plotLeft + ((plotRight - plotLeft) * step) / 4;
+      ctx.beginPath();
+      ctx.moveTo(x, plotTop);
+      ctx.lineTo(x, plotBottom);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#cfdcd5';
+    ctx.strokeRect(plotLeft, plotTop, plotRight - plotLeft, plotBottom - plotTop);
+
+    const orderedCells = cells.slice().sort((left, right) => valueOf(left) - valueOf(right));
+    orderedCells.forEach((cell) => {
+      const [[south, west], [north, east]] = cell.bounds;
+      const x1 = xOf(west);
+      const x2 = xOf(east);
+      const y1 = yOf(north);
+      const y2 = yOf(south);
+      const intensity = valueOf(cell) / maximum;
+      ctx.globalAlpha = 0.78;
+      ctx.fillStyle = heatColor(intensity);
+      ctx.fillRect(x1, y1, Math.max(2, x2 - x1), Math.max(2, y2 - y1));
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x1, y1, Math.max(2, x2 - x1), Math.max(2, y2 - y1));
+    });
+
+    const labelCells = cells.slice().sort((left, right) => valueOf(right) - valueOf(left)).slice(0, 10);
+    labelCells.forEach((cell) => {
+      const x = xOf(cell.centroid.longitude);
+      const y = yOf(cell.centroid.latitude);
+      const lineOne = `${cell.observationCount} obs`;
+      const lineTwo = `${Number(cell.timeMinutes).toFixed(1)} min`;
+      ctx.font = '600 11px Inter, sans-serif';
+      const textWidth = Math.max(ctx.measureText(lineOne).width, ctx.measureText(lineTwo).width) + 10;
+      const boxX = Math.min(Math.max(x - textWidth / 2, plotLeft + 3), plotRight - textWidth - 3);
+      const boxY = Math.min(Math.max(y - 17, plotTop + 3), plotBottom - 29);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.fillRect(boxX, boxY, textWidth, 27);
+      ctx.strokeStyle = 'rgba(39, 128, 68, 0.25)';
+      ctx.strokeRect(boxX, boxY, textWidth, 27);
+      ctx.fillStyle = '#20352b';
+      ctx.textAlign = 'center';
+      ctx.fillText(lineOne, boxX + textWidth / 2, boxY + 11);
+      ctx.fillStyle = '#5b6f63';
+      ctx.font = '10px Inter, sans-serif';
+      ctx.fillText(lineTwo, boxX + textWidth / 2, boxY + 23);
+      ctx.textAlign = 'left';
+    });
+
+    const clusters = currentStatistics.calculated.geography.frequentlyVisitedLocations || [];
+    clusters.slice(0, 3).forEach((cluster) => {
+      const x = xOf(cluster.center.longitude);
+      const y = yOf(cluster.center.latitude);
+      if (x < plotLeft || x > plotRight || y < plotTop || y > plotBottom) return;
+      ctx.beginPath();
+      ctx.arc(x, y, 7, 0, Math.PI * 2);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.strokeStyle = '#134e2a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    });
+
+    ctx.fillStyle = '#1d2c25';
+    ctx.font = '700 20px Inter, sans-serif';
+    ctx.fillText('GPS location heatmap', plotLeft, 32);
+    ctx.fillStyle = '#63746a';
+    ctx.font = '12px Inter, sans-serif';
+    ctx.fillText(
+      `${metric === 'time' ? 'Estimated time spent' : 'Observation count'} · ${cells.length} occupied cell(s) · grid ${heatmap.gridSizeKm} km`,
+      plotLeft, 51,
     );
+    ctx.fillStyle = '#63746a';
+    ctx.font = '11px Inter, sans-serif';
+    ctx.fillText(`${maxLat.toFixed(5)}°`, 8, plotTop + 8);
+    ctx.fillText(`${minLat.toFixed(5)}°`, 8, plotBottom);
+    ctx.fillText(`${minLon.toFixed(5)}°`, plotLeft, plotBottom + 22);
+    ctx.textAlign = 'right';
+    ctx.fillText(`${maxLon.toFixed(5)}°`, plotRight, plotBottom + 22);
+    ctx.textAlign = 'left';
+
+    const legendX = plotRight + 26;
+    const legendTop = plotTop;
+    const legendHeight = plotBottom - plotTop;
+    for (let step = 0; step < 80; step += 1) {
+      ctx.fillStyle = heatColor(1 - step / 79);
+      ctx.fillRect(legendX, legendTop + (legendHeight * step) / 80, 18, legendHeight / 80 + 1);
+    }
+    ctx.fillStyle = '#35483d';
+    ctx.font = '600 11px Inter, sans-serif';
+    ctx.fillText('High', legendX + 24, legendTop + 10);
+    ctx.fillText('Low', legendX + 24, plotBottom);
+    ctx.fillStyle = '#63746a';
+    ctx.font = '10px Inter, sans-serif';
+    ctx.fillText(metric === 'time' ? 'Time' : 'Count', legendX, legendTop - 8);
+    ctx.fillText(`Max ${metric === 'time' ? `${(maximum / 60).toFixed(1)} min` : maximum}`, legendX - 12, plotBottom + 22);
   }
 
   function renderStatistics(data) {
@@ -333,16 +486,18 @@
     const filters = data.filters || {};
     const filterParts = [];
     if (filters.animalId) filterParts.push(`animal ${filters.animalId}`);
+    if (filters.deviceId) filterParts.push(`device ${filters.deviceId}`);
     if (filters.from) filterParts.push(`from ${formatTimestamp(filters.from)}`);
     if (filters.to) filterParts.push(`to ${formatTimestamp(filters.to)}`);
     showStatus(`Calculated at ${formatTimestamp(data.generatedAt)} from ${data.raw.validFixCount} valid fix(es)` +
       `${filterParts.length ? ` · ${filterParts.join(' · ')}` : ''}. Statistics use recorded GPS telemetry only.`);
     renderRawSummary(data);
+    renderOverview(data);
     renderMovement(data);
     renderSeries(data);
     renderActivity(data);
     renderGeography(data);
-    renderGeofenceList();
+    drawHeatmapGraph();
   }
 
   async function loadStatistics() {
@@ -363,8 +518,8 @@
     }
   }
 
-  function populateAnimalOptions() {
-    const select = byId('statisticsAnimalSelect');
+  function populateTargetOptions() {
+    const select = byId('statisticsTargetSelect');
     if (!select) return;
     const currentValue = select.value;
     const animals = new Map();
@@ -380,132 +535,33 @@
         });
       }
     });
-    select.replaceChildren(new Option('All animals', ''));
-    [...animals.values()]
-      .sort((left, right) => (left.animalName || '').localeCompare(right.animalName || ''))
-      .forEach((animal) => {
-        const label = `${animal.animalName || animal.animalId} · ${animal.animalId}` +
-          (animal.species ? ` (${animal.species})` : '');
-        select.add(new Option(label, animal.animalId));
-      });
-    select.value = animals.has(currentValue) ? currentValue : '';
-  }
-
-  function renderGeofenceList() {
-    const container = byId('geofenceList');
-    if (!container) return;
-    clearElement(container);
-    if (!geofences.length) {
-      container.appendChild(element('span', 'gps-stats-note', 'No geofences saved yet.'));
-      return;
+    select.replaceChildren(new Option('All animals & devices', ''));
+    if (animals.size) {
+      const animalGroup = document.createElement('optgroup');
+      animalGroup.label = 'Animals';
+      [...animals.values()]
+        .sort((left, right) => (left.animalName || '').localeCompare(right.animalName || ''))
+        .forEach((animal) => {
+          const label = `${animal.animalName || animal.animalId} · ${animal.animalId}` +
+            (animal.species ? ` (${animal.species})` : '');
+          animalGroup.appendChild(new Option(label, `animal:${animal.animalId}`));
+        });
+      select.appendChild(animalGroup);
     }
-    geofences.forEach((geofence) => {
-      const row = element('div', 'gps-geofence-row');
-      const summary = geofence.type === 'circle'
-        ? `${geofence.name} · ${geofence.geofenceId} · circle ${formatCoordinates(geofence.center.latitude, geofence.center.longitude)} r=${geofence.radiusKm} km`
-        : `${geofence.name} · ${geofence.geofenceId} · polygon (${geofence.vertices.length} vertices)`;
-      row.appendChild(element('span', '', summary));
-      const button = element('button', 'filter-btn danger', 'Delete');
-      button.type = 'button';
-      button.dataset.geofenceDelete = geofence.geofenceId;
-      row.appendChild(button);
-      container.appendChild(row);
-    });
-  }
-
-  async function refreshGeofences() {
-    try {
-      const result = await dashboardApi.requestJson('/api/gps/geofences');
-      geofences = Array.isArray(result.items) ? result.items : [];
-      renderGeofenceList();
-    } catch (error) {
-      console.error('Geofence list failed:', error);
-      geofences = [];
-      renderGeofenceList();
+    if (knownDevices.length) {
+      const deviceGroup = document.createElement('optgroup');
+      deviceGroup.label = 'Devices';
+      knownDevices
+        .slice()
+        .sort((left, right) => String(left.deviceId).localeCompare(String(right.deviceId)))
+        .forEach((device) => {
+          const owner = device.animalId ? `${device.animalName || device.animalId} · ${device.animalId}` : 'Unassigned';
+          deviceGroup.appendChild(new Option(`${device.deviceId} · ${owner}`, `device:${device.deviceId}`));
+        });
+      select.appendChild(deviceGroup);
     }
-  }
-
-  function updateGeofenceFormFields() {
-    const type = byId('geofenceTypeSelect')?.value || 'circle';
-    const isCircle = type === 'circle';
-    const latInput = byId('geofenceLatInput');
-    const lonInput = byId('geofenceLonInput');
-    const radiusInput = byId('geofenceRadiusInput');
-    const verticesInput = byId('geofenceVerticesInput');
-    if (radiusInput) {
-      radiusInput.hidden = !isCircle;
-      radiusInput.required = isCircle;
-    }
-    if (verticesInput) {
-      verticesInput.hidden = isCircle;
-      verticesInput.required = !isCircle;
-    }
-    if (latInput) {
-      latInput.hidden = !isCircle;
-      latInput.required = isCircle;
-    }
-    if (lonInput) {
-      lonInput.hidden = !isCircle;
-      lonInput.required = isCircle;
-    }
-  }
-
-  function parsePolygonVertices() {
-    const raw = byId('geofenceVerticesInput')?.value || '';
-    const parts = raw.split(';').map((part) => part.trim()).filter(Boolean);
-    const vertices = parts.map((part) => {
-      const [latitudeText, longitudeText] = part.split(',').map((value) => value.trim());
-      return { latitude: Number(latitudeText), longitude: Number(longitudeText) };
-    });
-    if (vertices.length < 3 || vertices.some((vertex) =>
-      !Number.isFinite(vertex.latitude) || !Number.isFinite(vertex.longitude))) {
-      throw new Error('Enter at least three polygon vertices as lat,lon; lat,lon; lat,lon');
-    }
-    return vertices;
-  }
-
-  async function saveGeofence(event) {
-    event.preventDefault();
-    const geofenceId = byId('geofenceIdInput').value.trim();
-    const name = byId('geofenceNameInput').value.trim();
-    const type = byId('geofenceTypeSelect').value;
-    const payload = { name, type };
-    try {
-      if (type === 'circle') {
-        payload.center = {
-          latitude: Number(byId('geofenceLatInput').value),
-          longitude: Number(byId('geofenceLonInput').value),
-        };
-        payload.radiusKm = Number(byId('geofenceRadiusInput').value);
-      } else {
-        payload.vertices = parsePolygonVertices();
-      }
-      await dashboardApi.requestJson(`/api/gps/geofences/${encodeURIComponent(geofenceId)}`, {
-        method: 'PUT',
-        body: JSON.stringify(payload),
-      });
-      dashboardApi.showToast(`Geofence ${geofenceId} saved.`, 'success');
-      byId('geofenceForm').reset();
-      updateGeofenceFormFields();
-      await refreshGeofences();
-      await loadStatistics();
-    } catch (error) {
-      console.error('Geofence save failed:', error);
-      dashboardApi.showToast(error.message || 'Unable to save geofence.', 'warning');
-    }
-  }
-
-  async function deleteGeofence(geofenceId) {
-    if (!window.confirm(`Delete geofence ${geofenceId}?`)) return;
-    try {
-      await dashboardApi.requestJson(`/api/gps/geofences/${encodeURIComponent(geofenceId)}`, { method: 'DELETE' });
-      dashboardApi.showToast(`Geofence ${geofenceId} deleted.`, 'success');
-      await refreshGeofences();
-      await loadStatistics();
-    } catch (error) {
-      console.error('Geofence delete failed:', error);
-      dashboardApi.showToast(error.message || 'Unable to delete geofence.', 'warning');
-    }
+    const validValues = new Set([...select.options].map((option) => option.value));
+    select.value = validValues.has(currentValue) ? currentValue : '';
   }
 
   function heatColor(value) {
@@ -556,7 +612,7 @@
       dashboardApi.showToast(insufficientText, 'info');
       return;
     }
-    const metric = byId('statisticsHeatmapMetric')?.value === 'time' ? 'time' : 'count';
+    const metric = getHeatmapMetric();
     const values = cells.map((cell) => metric === 'time' ? cell.timeSeconds : cell.observationCount);
     const maximum = Math.max(...values, 0);
     if (!(maximum > 0)) {
@@ -569,22 +625,38 @@
       const value = metric === 'time' ? cell.timeSeconds : cell.observationCount;
       const intensity = value / maximum;
       const color = heatColor(intensity);
+      const popupHtml =
+        `<strong>GPS heatmap cell</strong><br>` +
+        `Observations: ${cell.observationCount}<br>` +
+        `Estimated time: ${Number(cell.timeMinutes).toFixed(2)} min<br>` +
+        `Centre: ${cell.centroid.latitude.toFixed(6)}, ${cell.centroid.longitude.toFixed(6)}`;
       const rectangle = L.rectangle(cell.bounds, {
         color,
         weight: 1,
         fillColor: color,
-        fillOpacity: 0.18 + intensity * 0.55,
+        fillOpacity: 0.32 + intensity * 0.5,
       });
-      rectangle.bindPopup(
-        `<strong>GPS heatmap cell</strong><br>` +
-        `Observations: ${cell.observationCount}<br>` +
-        `Estimated time: ${Number(cell.timeMinutes).toFixed(2)} min<br>` +
-        `Centre: ${cell.centroid.latitude.toFixed(6)}, ${cell.centroid.longitude.toFixed(6)}`,
-      );
+      rectangle.bindPopup(popupHtml);
       heatmapLayer.addLayer(rectangle);
+      const marker = L.circleMarker(
+        [cell.centroid.latitude, cell.centroid.longitude],
+        {
+          radius: 5 + intensity * 9,
+          color: '#ffffff',
+          weight: 1.5,
+          fillColor: color,
+          fillOpacity: 0.95,
+        },
+      );
+      marker.bindTooltip(
+        `${metric === 'time' ? `${Number(cell.timeMinutes).toFixed(1)} min` : `${cell.observationCount} obs`} · ` +
+        `${cell.centroid.latitude.toFixed(5)}, ${cell.centroid.longitude.toFixed(5)}`,
+      );
+      marker.bindPopup(popupHtml);
+      heatmapLayer.addLayer(marker);
     });
     fullMap.invalidateSize();
-    fullMap.fitBounds(heatmapLayer.getBounds(), { padding: [30, 30], maxZoom: 17 });
+    fullMap.fitBounds(heatmapLayer.getBounds(), { padding: [40, 40], maxZoom: 18 });
     const legend = byId('gpsMapFullLegend');
     if (legend) legend.hidden = false;
     const legendMode = byId('gpsHeatmapLegendMode');
@@ -598,37 +670,256 @@
     window.setTimeout(renderHeatmapOnMap, 120);
   }
 
+  function showPanel(panelName) {
+    document.querySelectorAll('#statisticsSectionChips .gps-chip').forEach((chip) => {
+      chip.classList.toggle('active', chip.dataset.panel === panelName);
+    });
+    document.querySelectorAll('.gps-stats-panel').forEach((panel) => {
+      panel.classList.toggle('active', panel.dataset.statsPanel === panelName);
+    });
+    if (panelName === 'overview') drawHeatmapGraph();
+  }
+
+  function downloadStatisticsPdf() {
+    const data = currentStatistics;
+    if (!data) {
+      dashboardApi.showToast(insufficientText, 'info');
+      return;
+    }
+    const JsPdfConstructor = window.jspdf?.jsPDF;
+    if (!JsPdfConstructor) {
+      dashboardApi.showToast('PDF library is unavailable. Opening print view instead.', 'warning');
+      window.print();
+      return;
+    }
+    const doc = new JsPdfConstructor({ unit: 'mm', format: 'a4' });
+    const margin = 14;
+    const contentWidth = 182;
+    const pageBottom = 282;
+    let y = 16;
+    const ensureSpace = (needed) => {
+      if (y + needed > pageBottom) {
+        doc.addPage();
+        y = 16;
+      }
+    };
+    const addTitle = (text) => {
+      ensureSpace(10);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(15);
+      doc.setTextColor(24, 53, 43);
+      doc.text(text, margin, y);
+      y += 7;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(35, 50, 43);
+    };
+    const addSection = (title) => {
+      ensureSpace(12);
+      y += 3;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.setTextColor(24, 53, 43);
+      doc.text(title, margin, y);
+      y += 5;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(35, 50, 43);
+    };
+    const addLine = (text) => {
+      const lines = doc.splitTextToSize(String(text), contentWidth);
+      ensureSpace(lines.length * 4.3 + 1);
+      doc.text(lines, margin, y);
+      y += lines.length * 4.3;
+    };
+    const addKeyValue = (label, value) => addLine(`${label}: ${value}`);
+    const addTable = (headers, rows) => {
+      if (!rows.length) {
+        addLine(insufficientText);
+        return;
+      }
+      doc.setFont('helvetica', 'bold');
+      addLine(headers.join('  |  '));
+      doc.setFont('helvetica', 'normal');
+      rows.forEach((row) => addLine(row.join('  |  ')));
+    };
+    const num = (value, digits = 2, suffix = '') =>
+      value === null || value === undefined || !Number.isFinite(value)
+        ? insufficientText
+        : `${Number(value).toFixed(digits)}${suffix}`;
+    const km = (value, digits = 3) => num(value, digits, ' km');
+    const km2 = (value) => num(value, 4, ' km2');
+    const pct = (value) => num(value, 2, '%');
+    const duration = (seconds) => {
+      if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return insufficientText;
+      if (seconds < 60) return `${Math.round(seconds)} s`;
+      const totalMinutes = Math.floor(seconds / 60);
+      return `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`;
+    };
+
+    const movement = data.calculated.movement;
+    const activity = data.calculated.activity;
+    const geography = data.calculated.geography;
+    const homeRange = geography.homeRange;
+    const elevation = geography.elevation;
+    const filters = data.filters || {};
+    const targetOption = byId('statisticsTargetSelect')?.selectedOptions?.[0]?.textContent || 'All animals & devices';
+    const rangeLabel = byId('statisticsRangeChips')
+      ?.querySelector('.gps-chip.active')?.textContent || 'All time';
+
+    addTitle('WIS GPS Statistical Report');
+    addLine(`Generated: ${formatTimestamp(data.generatedAt)}`);
+    addLine(`Selection: ${targetOption}`);
+    addLine(`Date range: ${rangeLabel}${filters.from || filters.to ? ` (${formatTimestamp(filters.from)} to ${formatTimestamp(filters.to)})` : ''}`);
+    addLine(`Data status: ${data.dataStatus === 'sufficient' ? 'Sufficient GPS data' : insufficientText}`);
+
+    addSection('Raw GPS record summary');
+    addKeyValue('Total GPS records', data.raw.totalRecords);
+    addKeyValue('Valid fixes used', data.raw.validFixCount);
+    addKeyValue('First valid fix', formatTimestamp(data.raw.firstValidFix?.lastSeen));
+    addKeyValue('Last valid fix', formatTimestamp(data.raw.lastValidFix?.lastSeen));
+    addKeyValue('Elapsed time', duration(data.raw.elapsedSeconds));
+    addKeyValue('Reported speed average (raw)', `${num(data.raw.attributes.reportedSpeedMps.average)} m/s`);
+    addKeyValue('Accuracy average (raw)', `${num(data.raw.attributes.accuracyMeters.average)} m`);
+    addKeyValue('Altitude average (raw)', `${num(data.raw.attributes.altitudeMeters.average)} m`);
+    addLine(`Excluded: simulated offsets ${data.raw.excluded.simulatedOffset}, missing coordinates ${data.raw.excluded.missingCoordinates}, ` +
+      `invalid timestamps ${data.raw.excluded.invalidTimestamps}, inaccurate readings ${data.raw.excluded.inaccurateReadings}, ` +
+      `duplicates ${data.raw.excluded.duplicateTimestamps}, outlier fixes ${data.raw.excluded.outlierFixes}, ` +
+      `outlier intervals ${data.raw.outlierIntervalCount}, long gaps ${data.raw.gapIntervalCount}.`);
+
+    addSection('Key indicators');
+    const hasIntervals = movement.speedSampleCount > 0;
+    addKeyValue('Average speed', `${num(movement.averageSpeedKmh)} km/h`);
+    addKeyValue('Maximum speed', `${num(movement.maximumSpeedKmh)} km/h`);
+    addKeyValue('Total distance', km(movement.totalDistanceKm));
+    addKeyValue('Active time', hasIntervals ? duration(activity.activeTimeSeconds) : insufficientText);
+    addKeyValue('Movement ratio', hasIntervals ? pct(activity.movementRatioPercent) : insufficientText);
+    addKeyValue('Home range 100% MCP', km2(homeRange.mcp100Km2));
+    addKeyValue('Core home range 50% KDE', km2(homeRange.coreHomeRange50KdeKm2));
+    addKeyValue('Frequent locations', geography.frequentlyVisitedLocations.length);
+
+    addSection('GPS location heatmap graph');
+    const heatmapCanvas = byId('statisticsHeatmapCanvas');
+    if (heatmapCanvas && heatmapCanvas.width) {
+      const imageData = heatmapCanvas.toDataURL('image/png');
+      const ratio = heatmapCanvas.height / heatmapCanvas.width;
+      const imageHeight = Math.min(contentWidth * ratio, 78);
+      ensureSpace(imageHeight + 6);
+      doc.addImage(imageData, 'PNG', margin, y, contentWidth, imageHeight);
+      y += imageHeight + 5;
+    }
+    addTable(
+      ['#', 'Cell centre', 'Observations', 'Estimated time'],
+      (geography.heatmap.cells || []).slice(0, 12).map((cell, index) => [
+        index + 1,
+        `${cell.centroid.latitude.toFixed(5)}, ${cell.centroid.longitude.toFixed(5)}`,
+        cell.observationCount,
+        `${Number(cell.timeMinutes).toFixed(1)} min`,
+      ]),
+    );
+
+    addSection('Movement statistics');
+    addKeyValue('Average speed (total distance / total elapsed time)', `${num(movement.averageSpeedKmh)} km/h`);
+    addKeyValue('Maximum / Minimum / Median interval speed', `${num(movement.maximumSpeedKmh)} / ${num(movement.minimumSpeedKmh)} / ${num(movement.medianSpeedKmh)} km/h`);
+    addKeyValue('Total distance', km(movement.totalDistanceKm));
+    addKeyValue('Displacement', km(movement.displacementKm));
+    addKeyValue('Path efficiency', pct(movement.pathEfficiencyPercent));
+    addKeyValue('Speed standard deviation', `${num(movement.speedStandardDeviationKmh, 3)} km/h`);
+    addKeyValue('Speed variance', `${num(movement.speedVarianceKmh2, 3)} (km/h)2`);
+    addKeyValue('Average acceleration', `${num(movement.acceleration.averageMps2, 4)} m/s2`);
+    addKeyValue('Average absolute turning angle', `${num(movement.turningAngle.averageAbsoluteDegrees)} deg`);
+    addKeyValue('Direction consistency', `${num(movement.directionConsistency.index, 3)} (${num(movement.directionConsistency.percent)}%)`);
+
+    addSection('Distance and speed by period');
+    addLine('Daily:');
+    addTable(['Period', 'Distance (km)', 'Avg speed (km/h)', 'Observed time', 'Fixes'],
+      (data.series.daily || []).map((bucket) => [
+        bucket.period, num(bucket.distanceKm, 3), num(bucket.averageSpeedKmh), duration(bucket.observedSeconds), bucket.fixCount,
+      ]));
+    addLine('Weekly:');
+    addTable(['Period', 'Distance (km)', 'Avg speed (km/h)', 'Observed time', 'Fixes'],
+      (data.series.weekly || []).map((bucket) => [
+        bucket.period, num(bucket.distanceKm, 3), num(bucket.averageSpeedKmh), duration(bucket.observedSeconds), bucket.fixCount,
+      ]));
+    addLine('Monthly:');
+    addTable(['Period', 'Distance (km)', 'Avg speed (km/h)', 'Observed time', 'Fixes'],
+      (data.series.monthly || []).map((bucket) => [
+        bucket.period, num(bucket.distanceKm, 3), num(bucket.averageSpeedKmh), duration(bucket.observedSeconds), bucket.fixCount,
+      ]));
+
+    addSection('Activity statistics');
+    addKeyValue('Active time (above threshold)', hasIntervals ? duration(activity.activeTimeSeconds) : insufficientText);
+    addKeyValue('Inactive time (at or below threshold)', hasIntervals ? duration(activity.inactiveTimeSeconds) : insufficientText);
+    addKeyValue('Movement ratio', hasIntervals ? pct(activity.movementRatioPercent) : insufficientText);
+    addKeyValue('Movement threshold', `${activity.speedThresholdKmh} km/h`);
+    addKeyValue('Stop count (minimum duration)', `${activity.stopCount} stops (>= ${activity.minimumStopDurationSeconds / 60} min)`);
+    addKeyValue('Average / Maximum stop duration', `${duration(activity.averageStopDurationSeconds)} / ${duration(activity.maximumStopDurationSeconds)}`);
+    addKeyValue('Movement episodes / average duration', `${activity.movementEpisodeCount} / ${duration(activity.averageMovementEpisodeDurationSeconds)}`);
+    addLine(activity.note);
+
+    addSection('Geographical and habitat statistics');
+    addKeyValue('Projected CRS', geography.projection.crs);
+    addKeyValue('Home range 100% MCP', km2(homeRange.mcp100Km2));
+    addKeyValue('Home range 95% MCP', km2(homeRange.mcp95Km2));
+    addKeyValue('Core home range 50% KDE', km2(homeRange.coreHomeRange50KdeKm2));
+    addKeyValue('Heatmap cells / grid size', `${geography.heatmap.cellCount} / ${geography.heatmap.gridSizeKm} km`);
+    addKeyValue('Frequent locations', geography.frequentlyVisitedLocations.length);
+    addKeyValue('Elevation average / min / max', `${num(elevation.averageMeters)} / ${num(elevation.minimumMeters)} / ${num(elevation.maximumMeters)} m`);
+    addKeyValue('Elevation gain / loss', `${num(elevation.totalGainMeters)} / ${num(elevation.totalLossMeters)} m`);
+    addTable(
+      ['#', 'Frequent location', 'Observations', 'Visits', 'Total dwell'],
+      (geography.frequentlyVisitedLocations || []).map((location) => [
+        location.rank,
+        `${location.center.latitude.toFixed(5)}, ${location.center.longitude.toFixed(5)}`,
+        location.observationCount,
+        location.visitCount,
+        duration(location.totalDwellSeconds),
+      ]),
+    );
+
+    const safeTarget = String(targetOption).replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').slice(0, 36) || 'all';
+    doc.save(`wis-gps-statistics-${safeTarget}-${new Date().toISOString().slice(0, 10)}.pdf`);
+    dashboardApi.showToast('PDF report downloaded.', 'success');
+  }
+
   function ensureInitialized() {
     if (initialized) return;
     initialized = true;
-    populateAnimalOptions();
-    refreshGeofences();
-    const form = byId('statisticsFilterForm');
-    if (form) form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      loadStatistics();
-    });
+    populateTargetOptions();
     byId('statisticsRefreshBtn')?.addEventListener('click', () => {
-      populateAnimalOptions();
+      populateTargetOptions();
       loadStatistics();
     });
-    byId('statisticsAnimalSelect')?.addEventListener('change', loadStatistics);
+    byId('downloadStatisticsPdfBtn')?.addEventListener('click', downloadStatisticsPdf);
+    byId('statisticsTargetSelect')?.addEventListener('change', loadStatistics);
+    byId('statisticsRangeChips')?.addEventListener('click', (event) => {
+      const chip = event.target.closest('.gps-chip[data-range]');
+      if (!chip) return;
+      activeRange = chip.dataset.range || 'all';
+      document.querySelectorAll('#statisticsRangeChips .gps-chip').forEach((item) => {
+        item.classList.toggle('active', item === chip);
+      });
+      loadStatistics();
+    });
+    byId('statisticsSectionChips')?.addEventListener('click', (event) => {
+      const chip = event.target.closest('.gps-chip[data-panel]');
+      if (chip) showPanel(chip.dataset.panel);
+    });
     byId('statisticsShowHeatmapBtn')?.addEventListener('click', showHeatmapOnMap);
     byId('statisticsClearHeatmapBtn')?.addEventListener('click', clearHeatmapOverlay);
     byId('clearHeatmapMapBtn')?.addEventListener('click', clearHeatmapOverlay);
-    byId('statisticsHeatmapMetric')?.addEventListener('change', () => {
+    byId('statisticsHeatmapMetricChips')?.addEventListener('click', (event) => {
+      const chip = event.target.closest('.gps-chip[data-metric]');
+      if (!chip) return;
+      document.querySelectorAll('#statisticsHeatmapMetricChips .gps-chip').forEach((item) => {
+        item.classList.toggle('active', item === chip);
+      });
+      drawHeatmapGraph();
       if (heatmapLayer) renderHeatmapOnMap();
     });
-    byId('geofenceTypeSelect')?.addEventListener('change', updateGeofenceFormFields);
-    byId('geofenceForm')?.addEventListener('submit', saveGeofence);
-    byId('geofenceList')?.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-geofence-delete]');
-      if (button) deleteGeofence(button.dataset.geofenceDelete);
-    });
-    updateGeofenceFormFields();
     loadStatistics();
   }
 
   document.querySelector('.nav-item[data-page="statistics"]')?.addEventListener('click', ensureInitialized);
-  populateAnimalOptions();
+  populateTargetOptions();
 })();
