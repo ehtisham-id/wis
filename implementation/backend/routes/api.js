@@ -23,6 +23,10 @@ router.get('/gps/devices', asyncHandler(gpsController.listDevices));
 router.get('/gps/locations', asyncHandler(gpsController.listDevices));
 router.put('/gps/devices/:deviceId/assign', asyncHandler(gpsController.assignAnimal));
 router.get('/gps/devices/:deviceId/history', asyncHandler(gpsController.getHistory));
+router.get('/gps/statistics', asyncHandler(gpsController.getStatistics));
+router.get('/gps/geofences', asyncHandler(gpsController.listGeofences));
+router.put('/gps/geofences/:geofenceId', asyncHandler(gpsController.upsertGeofence));
+router.delete('/gps/geofences/:geofenceId', asyncHandler(gpsController.deleteGeofence));
 router.use(apiNotFound);
 
 module.exports = router;

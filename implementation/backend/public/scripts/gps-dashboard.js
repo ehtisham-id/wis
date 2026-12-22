@@ -1013,6 +1013,17 @@
     renderHistory(selectedDeviceId);
   });
 
+  window.WIS_GPS_DASHBOARD = {
+    getMap: () => map,
+    getFullMap: () => fullMap,
+    getDevices: () => devices,
+    getAnimals: () => animals,
+    requestJson,
+    showToast,
+    formatDuration,
+    showMapPage: () => document.querySelector('.nav-item[data-page="map"]')?.click(),
+  };
+
   initializeMap();
   renderAll();
   refreshDevices({ quiet: true });

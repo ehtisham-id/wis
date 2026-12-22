@@ -115,6 +115,29 @@ async function findHistory(deviceId, limit = 500) {
   return points.slice(-limit).map((point) => ({ ...point }));
 }
 
+async function findHistoryRange({ deviceIds, from, to, limit = 200000 } = {}) {
+  const persisted = await documentDb.findGpsLocations({ deviceIds, from, to, limit });
+  if (persisted) return persisted.map((point) => ({ ...point }));
+  const allowedDeviceIds = Array.isArray(deviceIds) ? new Set(deviceIds) : null;
+  const fromTime = from ? Date.parse(from) : null;
+  const toTime = to ? Date.parse(to) : null;
+  const points = [];
+  locationHistory.forEach((historyPoints, deviceId) => {
+    if (allowedDeviceIds && !allowedDeviceIds.has(deviceId)) return;
+    historyPoints.forEach((point) => points.push({ ...point, deviceId: point.deviceId || deviceId }));
+  });
+  return points
+    .filter((point) => {
+      const timestamp = Date.parse(point.lastSeen);
+      if (!Number.isFinite(timestamp)) return fromTime === null && toTime === null;
+      if (fromTime !== null && timestamp < fromTime) return false;
+      if (toTime !== null && timestamp > toTime) return false;
+      return true;
+    })
+    .sort((left, right) => Date.parse(left.lastSeen) - Date.parse(right.lastSeen))
+    .slice(0, limit);
+}
+
 async function loadFromDatabase(savedDevices, savedHistory) {
   devices.clear();
   locationHistory.clear();
@@ -158,6 +181,7 @@ module.exports = {
   findAll,
   findById,
   findHistory,
+  findHistoryRange,
   loadFromDatabase,
   markStaleDevicesOffline,
   saveTelemetry,

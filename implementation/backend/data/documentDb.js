@@ -26,6 +26,8 @@ async function connectAndInitializeGps() {
 
     await database.collection('gps_devices').createIndex({ deviceId: 1 }, { unique: true });
     await database.collection('gps_locations').createIndex({ deviceId: 1, lastSeen: -1 });
+    const gpsGeofences = database.collection('gps_geofences');
+    await gpsGeofences.createIndex({ geofenceId: 1 }, { unique: true });
     const gpsAnimals = database.collection('gps_animals');
     await gpsAnimals.createIndex({ animalId: 1 }, { unique: true });
     const gpsDeviceCollection = database.collection('gps_devices');
@@ -66,6 +68,9 @@ async function connectAndInitializeGps() {
     );
     const animalModel = require('../models/animalModel');
     await animalModel.loadFromDatabase(savedAnimals.map(({ _id, ...animal }) => animal));
+    const geofenceModel = require('../models/geofenceModel');
+    const savedGeofences = await gpsGeofences.find({}).toArray();
+    await geofenceModel.loadFromDatabase(savedGeofences.map(({ _id, ...geofence }) => geofence));
   } catch (error) {
     database = null;
     await client.close();
@@ -211,6 +216,52 @@ async function findGpsHistory(deviceId, limit) {
   return points.reverse().map(({ _id, ...point }) => point);
 }
 
+async function findGpsLocations({ deviceIds, from, to, limit = 200000 } = {}) {
+  if (!database) return null;
+  const query = {};
+  if (Array.isArray(deviceIds)) {
+    if (!deviceIds.length) return [];
+    query.deviceId = { $in: deviceIds };
+  }
+  if (from || to) {
+    query.lastSeen = {};
+    if (from) query.lastSeen.$gte = from;
+    if (to) query.lastSeen.$lte = to;
+  }
+  const points = await database.collection('gps_locations')
+    .find(query)
+    .sort({ lastSeen: 1, _id: 1 })
+    .limit(limit)
+    .toArray();
+  return points.map(({ _id, ...point }) => point);
+}
+
+async function findGpsGeofences() {
+  if (!database) return null;
+  const geofences = await database.collection('gps_geofences').find({}).toArray();
+  return geofences.map(({ _id, ...geofence }) => geofence);
+}
+
+async function upsertGpsGeofence(geofence) {
+  if (!database) return { ...geofence };
+  const { geofenceId, ...fields } = geofence;
+  await database.collection('gps_geofences').updateOne(
+    { geofenceId },
+    { $set: fields, $setOnInsert: { geofenceId } },
+    { upsert: true },
+  );
+  const saved = await database.collection('gps_geofences').findOne({ geofenceId });
+  if (!saved) throw new Error(`Geofence ${geofenceId} could not be read after save.`);
+  const { _id, ...result } = saved;
+  return result;
+}
+
+async function deleteGpsGeofence(geofenceId) {
+  if (!database) return true;
+  const result = await database.collection('gps_geofences').deleteOne({ geofenceId });
+  return result.deletedCount === 1;
+}
+
 async function close() {
   const connectedClient = client;
   client = null;
@@ -226,12 +277,16 @@ module.exports = {
   clearGpsAnimalAssignments,
   deleteGpsAnimal,
   deleteGpsDeviceAndHistory,
+  deleteGpsGeofence,
   findAdminByEmail,
   findInitialAdmin,
+  findGpsGeofences,
   findGpsHistory,
+  findGpsLocations,
   getDatabase,
   markGpsDevicesOffline,
   upsertGpsAnimal,
+  upsertGpsGeofence,
   updateGpsAssignment,
   upsertGpsTelemetry,
 };

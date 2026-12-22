@@ -32,13 +32,33 @@ async function getHistory(req, res) {
   res.json(await gpsService.getHistory(req.params.deviceId, req.query));
 }
 
+async function getStatistics(req, res) {
+  res.json(await gpsService.getStatistics(req.query));
+}
+
+function listGeofences(req, res) {
+  res.json(gpsService.listGeofences());
+}
+
+async function upsertGeofence(req, res) {
+  res.json(await gpsService.upsertGeofence(req.params.geofenceId, req.body));
+}
+
+async function deleteGeofence(req, res) {
+  res.json(await gpsService.deleteGeofence(req.params.geofenceId));
+}
+
 module.exports = {
   assignAnimal,
   deleteAnimal,
   deleteDevice,
+  deleteGeofence,
   getHistory,
+  getStatistics,
   listAnimals,
   listDevices,
+  listGeofences,
   receiveTelemetry,
   updateAnimal,
+  upsertGeofence,
 };

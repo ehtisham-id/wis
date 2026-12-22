@@ -52,7 +52,7 @@ test('renders useful monitoring tabs without demo, developer, or API-explorer se
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type'), /text\/html/);
   const html = await response.text();
-  for (const page of ['dashboard', 'animals', 'map', 'devices', 'history', 'reports']) {
+  for (const page of ['dashboard', 'animals', 'map', 'devices', 'history', 'statistics', 'reports']) {
     assert.match(html, new RegExp(`id="page-${page}"`));
     assert.match(html, new RegExp(`data-page="${page}"`));
   }
@@ -62,6 +62,11 @@ test('renders useful monitoring tabs without demo, developer, or API-explorer se
   assert.match(html, /id="gpsSpeedChart"/);
   assert.match(html, /id="historyAverageSpeed"/);
   assert.match(html, /id="gpsAverageSpeed"/);
+  assert.match(html, /id="statisticsAnimalSelect"/);
+  assert.match(html, /id="statisticsMovementStats"/);
+  assert.match(html, /id="statisticsHeatmapTable"/);
+  assert.match(html, /id="geofenceForm"/);
+  assert.match(html, /\/scripts\/gps-statistics\.js/);
   assert.match(html, /id="assignedAnimalSelect"/);
   assert.match(html, /id="assignedSpecies"/);
   assert.match(html, /value="Tiger">Tiger<\/option>/);

@@ -28,7 +28,7 @@ implementation/
     └── wis-prototype.html      # standalone visual prototype
 ```
 
-The EJS frontend does not use React or Vite. Its templates preserve the existing WIS dashboard and are shared with the backend to keep the visual interface consistent.
+The EJS frontend does not use React or Vite. Its templates preserve the existing WIS dashboard and are shared with the backend to keep the visual interface consistent. The backend dashboard includes a GPS statistical analytics module (`GPS Statistics` page and `/api/gps/statistics`) for movement, activity, home-range, heatmap, elevation, frequent-location, and geofence-crossing statistics calculated from recorded telemetry. See [VIVA.md](VIVA.md) for the architecture and viva reference.
 
 ## Run the applications
 

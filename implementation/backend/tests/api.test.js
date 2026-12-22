@@ -320,6 +320,107 @@ test('marks cached devices offline after telemetry has been missing for 30 secon
   assert.equal(gpsDeviceModel.toApiDevice(staleDevice).status, 'offline');
 });
 
+test('calculates GPS statistics by animal and date range and manages geofences', async () => {
+  const deviceId = 'WIS-STATS-TEST';
+  const animalId = 'WIS-STATS-ANIMAL';
+  const start = Date.parse('2026-02-01T00:00:00.000Z');
+  const coordinates = [
+    [33.6844, 73.0479],
+    [33.6854, 73.0479],
+    [33.6854, 73.0489],
+    [33.6844, 73.0489],
+    [33.6844, 73.0479],
+  ];
+  for (let index = 0; index < coordinates.length; index += 1) {
+    const response = await fetch(`${baseUrl}/gps/location`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...telemetry,
+        deviceId,
+        latitude: coordinates[index][0],
+        longitude: coordinates[index][1],
+        altitude: 500 + index * 5,
+        lastSeen: new Date(start + index * 600_000).toISOString(),
+      }),
+    });
+    assert.equal(response.status, 200);
+  }
+  const assignment = await fetchAsAdmin(`/gps/devices/${deviceId}/assign`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ animalId, animalName: 'Statistics Animal', species: 'Tiger' }),
+  });
+  assert.equal(assignment.status, 200);
+
+  const geofence = await fetchAsAdmin('/gps/geofences/STATS-ZONE', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Statistics core',
+      type: 'circle',
+      center: { latitude: 33.6844, longitude: 73.0479 },
+      radiusKm: 0.05,
+    }),
+  });
+  assert.equal(geofence.status, 200);
+  assert.equal((await geofence.json()).geofenceId, 'STATS-ZONE');
+
+  const geofenceList = await fetchAsAdmin('/gps/geofences');
+  assert.equal(geofenceList.status, 200);
+  assert.ok((await geofenceList.json()).items.some((item) => item.geofenceId === 'STATS-ZONE'));
+
+  const statisticsResponse = await fetchAsAdmin(
+    `/gps/statistics?animalId=${animalId}&from=2026-02-01&to=2026-02-01&speedThresholdKmh=0.5&minStopMinutes=5&gridSizeKm=0.5`,
+  );
+  assert.equal(statisticsResponse.status, 200);
+  const statistics = await statisticsResponse.json();
+  assert.equal(statistics.filters.animalId, animalId);
+  assert.deepEqual(statistics.filters.resolvedDeviceIds, [deviceId]);
+  assert.equal(statistics.filters.from, '2026-02-01T00:00:00.000Z');
+  assert.equal(statistics.filters.to, '2026-02-01T23:59:59.999Z');
+  assert.equal(statistics.dataStatus, 'sufficient');
+  assert.equal(statistics.raw.validFixCount, 5);
+  assert.ok(statistics.raw.attributes.reportedSpeedMps.count === 5);
+  assert.ok(statistics.calculated.movement.totalDistanceKm > 0);
+  assert.ok(statistics.calculated.movement.averageSpeedKmh > 0);
+  assert.ok(statistics.calculated.activity.activeTimeSeconds > 0);
+  assert.ok(statistics.calculated.geography.homeRange.mcp100Km2 > 0);
+  assert.ok(statistics.calculated.geography.homeRange.mcp95Km2 > 0);
+  assert.ok(statistics.calculated.geography.heatmap.cellCount > 0);
+  assert.equal(statistics.calculated.geography.geofenceCrossings.geofenceCount, 1);
+  assert.equal(statistics.calculated.geography.geofenceCrossings.entryCount, 1);
+  assert.equal(statistics.calculated.geography.geofenceCrossings.exitCount, 1);
+  assert.equal(statistics.series.daily[0].period, '2026-02-01');
+
+  const insufficientResponse = await fetchAsAdmin(
+    `/gps/statistics?animalId=${animalId}&from=2030-01-01&to=2030-01-02`,
+  );
+  assert.equal(insufficientResponse.status, 200);
+  const insufficient = await insufficientResponse.json();
+  assert.equal(insufficient.dataStatus, 'insufficient');
+  assert.equal(insufficient.message, 'Insufficient GPS data');
+
+  const unknownAnimal = await fetchAsAdmin('/gps/statistics?animalId=WIS-UNKNOWN-ANIMAL');
+  assert.equal(unknownAnimal.status, 404);
+  assert.equal((await unknownAnimal.json()).field, 'animalId');
+  const invalidThreshold = await fetchAsAdmin('/gps/statistics?speedThresholdKmh=-1');
+  assert.equal(invalidThreshold.status, 400);
+  assert.equal((await invalidThreshold.json()).field, 'speedThresholdKmh');
+  const invalidDate = await fetchAsAdmin('/gps/statistics?from=not-a-date');
+  assert.equal(invalidDate.status, 400);
+  assert.equal((await invalidDate.json()).field, 'from');
+  const unknownGeofence = await fetchAsAdmin('/gps/statistics?geofenceId=WIS-NO-GEOFENCE');
+  assert.equal(unknownGeofence.status, 404);
+  assert.equal((await unknownGeofence.json()).field, 'geofenceId');
+
+  const deletedGeofence = await fetchAsAdmin('/gps/geofences/STATS-ZONE', { method: 'DELETE' });
+  assert.equal(deletedGeofence.status, 200);
+  assert.deepEqual(await deletedGeofence.json(), { deleted: true, geofenceId: 'STATS-ZONE' });
+  const missingGeofence = await fetchAsAdmin('/gps/statistics?geofenceId=STATS-ZONE');
+  assert.equal(missingGeofence.status, 404);
+});
+
 test('serves only the GPS dashboard and returns health status', async () => {
   const deniedDevices = await fetch(`${baseUrl}/gps/devices`);
   assert.equal(deniedDevices.status, 401);

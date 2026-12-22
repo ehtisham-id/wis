@@ -1,11 +1,20 @@
 <section class="page" id="page-map">
   <div class="page-header">
     <div><h2>Live Wildlife Map</h2><p>Locations from real GPS fixes only</p></div>
-    <div class="page-header-actions"><button class="filter-btn" id="fitGpsMapFullBtn" type="button"><i class="fas fa-crosshairs"></i> Fit All</button></div>
+    <div class="page-header-actions">
+      <button class="filter-btn" id="clearHeatmapMapBtn" type="button" hidden><i class="fas fa-eraser"></i> Clear Heatmap</button>
+      <button class="filter-btn" id="fitGpsMapFullBtn" type="button"><i class="fas fa-crosshairs"></i> Fit All</button>
+    </div>
   </div>
   <section class="map-container gps-live-map gps-full-map">
     <div id="gpsMapFull" aria-label="Map of live animal GPS locations"></div>
     <div class="gps-map-empty" id="gpsMapFullEmpty">No GPS coordinates received yet.</div>
+    <div class="gps-heatmap-legend" id="gpsMapFullLegend" hidden>
+      <strong>GPS heatmap</strong>
+      <span id="gpsHeatmapLegendMode"></span>
+      <div class="gps-heatmap-gradient"></div>
+      <div class="gps-heatmap-legend-labels"><span>Low</span><span>High</span></div>
+    </div>
     <div class="map-controls">
       <button class="map-btn" id="gpsFullZoomIn" title="Zoom in" type="button"><i class="fas fa-plus"></i></button>
       <button class="map-btn" id="gpsFullZoomOut" title="Zoom out" type="button"><i class="fas fa-minus"></i></button>

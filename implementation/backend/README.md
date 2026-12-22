@@ -42,6 +42,36 @@ All endpoints are mounted under `/api`.
 | DELETE | `/gps/animals/{animalId}` | Admin login required; remove the animal and clear its device assignments while preserving GPS history |
 | DELETE | `/gps/devices/{deviceId}` | Admin login required; permanently delete a device and its GPS history |
 | GET | `/gps/devices/{deviceId}/history?limit=5000` | Admin login required; read GPS history and calculated statistics, up to 5,000 points |
+| GET | `/gps/statistics` | Admin login required; calculate GPS movement, activity, geographical, elevation, heatmap, cluster, and geofence-crossing statistics |
+| GET | `/gps/geofences` | Admin login required; list predefined geofence boundaries |
+| PUT | `/gps/geofences/{geofenceId}` | Admin login required; create or update a circle or polygon geofence |
+| DELETE | `/gps/geofences/{geofenceId}` | Admin login required; delete a geofence |
+
+### Statistical analytics
+
+`GET /api/gps/statistics` computes every indicator from recorded `gps_locations` records. It never fills gaps with sample data: when fewer than two valid fixes are available it returns `dataStatus: "insufficient"` and `message: "Insufficient GPS data"`.
+
+Optional query parameters:
+
+| Parameter | Default | Purpose |
+|---|---|---|
+| `animalId` | all animals | Filter recorded fixes by the animal's currently linked GPS device(s) |
+| `deviceId` | all devices | Filter by a single GPS device |
+| `from`, `to` | no limit | ISO 8601 date (`YYYY-MM-DD`) or date-time range |
+| `speedThresholdKmh` | `0.5` | Movement threshold separating active and inactive intervals |
+| `minStopMinutes` | `5` | Minimum merged stationary episode duration counted as a stop |
+| `accuracyMaxM` | `100` | Exclude fixes reporting accuracy worse than this value |
+| `maxSpeedKmh` | `150` | Exclude GPS intervals above this speed as outliers |
+| `maxGapMinutes` | `60` | Treat longer intervals as gaps for speed, stop, and episode calculations |
+| `gridSizeKm` | `1` | Heatmap grid cell size |
+| `kdeBandwidthKm` | Silverman rule | Optional Gaussian KDE bandwidth for the 50% core home range |
+| `clusterEpsKm` | `0.5` | DBSCAN neighbourhood radius for frequently visited locations |
+| `clusterMinPoints` | `3` | Minimum observations in a frequently visited cluster |
+| `geofenceId` | all geofences | Restrict crossing analysis to one geofence |
+
+The response separates `raw` GPS attributes (record counts, exclusions, first/last fixes, reported speed/accuracy/altitude/heading summaries) from `calculated` statistical indicators (movement, activity, geography) and `series` (daily, weekly, monthly distance and average speed). The dashboard **GPS Statistics** page exposes animal/date/parameter filters, lists all indicators, and renders the count-based or time-weighted heatmap on the existing Live Map. Inactivity results are GPS movement measures only and are not presented as confirmed sleeping, feeding, or resting behaviour.
+
+Geofences are stored in `gps_geofences`. A circle uses `{ "name", "type": "circle", "center": { "latitude", "longitude" }, "radiusKm" }`; a polygon uses `{ "name", "type": "polygon", "vertices": [{ "latitude", "longitude" }, ...] }` with at least three vertices. Crossings record the geofence, direction (`entry`/`exit`), timestamp, animal ID, device ID, and location.
 
 ### Admin login
 
