@@ -1,0 +1,22 @@
+<!-- ===== ANIMALS ===== -->
+      <div class="page" id="page-animals">
+        <div class="page-header">
+          <div><h2>All Animals</h2><p>Browse and manage all monitored wildlife</p></div>
+          <div class="page-header-actions"><button class="btn-primary" id="addAnimalBtn2"><i class="fas fa-plus"></i> Add Animal</button></div>
+        </div>
+        <div class="filter-bar">
+          <button class="filter-btn active" data-filter="all"><i class="fas fa-list"></i> All</button>
+          <button class="filter-btn" data-filter="Cow">🐄 Cows</button>
+          <button class="filter-btn" data-filter="Deer">🦌 Deer</button>
+          <button class="filter-btn" data-filter="Bear">🐻 Bears</button>
+          <button class="filter-btn" data-filter="Wolf">🐺 Wolves</button>
+          <button class="filter-btn" data-filter="Tiger">🐯 Tigers</button>
+          <button class="filter-btn" data-filter="Elephant">🐘 Elephants</button>
+        </div>
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead><tr><th>ID</th><th>Species</th><th>Name</th><th>Zone</th><th>Health</th><th>Activity</th><th>Temp</th><th>Heart Rate</th></tr></thead>
+            <tbody id="animalsTableBody"></tbody>
+          </table>
+        </div>
+      </div>

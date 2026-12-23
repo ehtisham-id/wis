@@ -1,120 +1,37 @@
-# WIS — `frontend` Branch
+# WIS EJS Frontend
 
-Web interface for the **Wildlife Information System (WIS)**, built with **React 19** and **Vite**. Data entry staff, researchers and admins use it to manage animal records, upload movement data, search and export. It talks to the WIS REST API in [`../backend`](../backend).
+The frontend is a standalone EJS rendering of the WIS dashboard. It shares the dashboard templates, CSS, browser scripts, and logo with the backend, but uses local sample data so it can run without the API server. This folder does not use React or Vite.
 
-> UI wireframes: [`artifacts`](https://github.com/ehtisham-id/wis/tree/artifacts/design) branch · Requirements: [`documentation`](https://github.com/ehtisham-id/wis/tree/documentation) branch
+## Requirements and startup
 
----
+Requires Node.js 22.x and npm.
 
-## Structure
-
-```
-implementation/frontend/
-├── index.html            # HTML shell, mounts React into #root
-├── vite.config.js        # Vite + @vitejs/plugin-react
-├── eslint.config.js      # ESLint flat config (React Hooks, React Refresh)
-├── package.json
-├── public/               # served as-is (favicon.svg, icons.svg)
-└── src/
-    ├── main.jsx          # entry point — renders <App /> in StrictMode
-    ├── App.jsx           # root component
-    ├── App.css
-    ├── index.css         # global styles
-    └── assets/           # images imported by components
-```
-
----
-
-## Getting Started
-
-**Requirements:** Node.js 22.x and npm.
-
-```bash
-git checkout frontend
-cd implementation/frontend
+```powershell
+cd implementation\frontend
 npm install
-npm run dev               # http://localhost:5173
+npm start
 ```
 
-To use real data, start the backend in a second terminal (`cd implementation/backend && npm start`, port 3000).
+Open `http://localhost:4174`. Set `EJS_DEMO_PORT` to choose another port.
 
-### Scripts
+## Project layout
 
-| Script | What it does |
-|---|---|
-| `npm run dev` | Dev server with hot module reload |
-| `npm run build` | Production build into `dist/` |
-| `npm run preview` | Serve the `dist/` build locally |
-| `npm run lint` | ESLint on all `.js` / `.jsx` files |
-
----
-
-## Pages to Build
-
-Current state: `App.jsx` is still the Vite starter page. These are the planned screens, based on the SRS and the interface diagrams:
-
-| Page | Purpose | API used |
-|---|---|---|
-| Login | Sign in, store JWT | `POST /api/auth/login` |
-| Dashboard | Overview and navigation by role | — |
-| Animal list & search | Filter by species, location, date; paginated | `GET /api/animals` |
-| Animal profile | Details, movements, health, DNA tabs | `GET /api/animals/:id`, `/movements`, `/health`, `/dna` |
-| Add / edit animal | Create and update records | `POST` / `PUT /api/animals` |
-| Movement upload | Bulk CSV upload with error report | `POST /api/movements/upload` |
-| Export | Download search results as CSV / JSON | Export endpoint (TBD) |
-| User management | Admin creates users and assigns roles | User endpoint (TBD) |
-
-### User roles
-
-Admin · Data Entry Operator · Researcher · Government Official · Developer. The UI shows or hides actions based on the role in the JWT.
-
----
-
-## Connecting to the Backend
-
-The dev server runs on port 5173 and the API on port 3000. To avoid CORS errors in development, add a proxy to `vite.config.js`:
-
-```js
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    proxy: { '/api': 'http://localhost:3000' },
-  },
-})
+```text
+frontend/
+├── data/sample-data.json       # standalone dashboard fixture
+├── package.json
+├── public/
+│   ├── images/                 # dashboard logo and sample image
+│   ├── index.js                # API client (disabled in sample mode)
+│   ├── scripts/dashboard.js    # dashboard interactions
+│   └── stylesheets/dashboard.css
+├── scripts/ejs-demo-server.js  # standalone EJS server
+└── views/
+    ├── index.ejs
+    ├── pages/                  # dashboard sections
+    └── partials/               # shared head, header, sidebar, and modals
 ```
 
-Then call the API with relative paths, e.g. `fetch('/api/animals')`, and send the token as `Authorization: Bearer <token>`.
+The files under `views/` are intentionally identical to `implementation/backend/views/`. The sample server reads `data/sample-data.json`, builds the initial dashboard state, and renders those shared templates. In sample mode, browser-side API polling is disabled.
 
----
-
-## Conventions
-
-- One component per file, `PascalCase.jsx` (e.g. `AnimalCard.jsx`).
-- Run `npm run lint` before committing. Fix all errors.
-- Don't commit `node_modules/` or `dist/` (already in `.gitignore`).
-- Commit prefixes: `feat:`, `fix:`, `style:`, `docs:`.
-
----
-
-## Deployment
-
-The Azure pipeline (`.github/workflows/implementation_wis.yml`) deploys **only the backend** when `implementation` is pushed. The frontend isn't deployed yet. Options include building it (`npm run build`) and serving `dist/` from the Express `public/` folder, or deploying it separately (e.g. Azure Static Web Apps).
-
----
-
-## Branch Workflow
-
-```
-frontend ──► implementation ──► testing ──► master
-```
-
-```bash
-git checkout frontend
-git pull origin implementation       # stay in sync with backend changes
-# ...build UI...
-git add implementation/frontend
-git commit -m "feat: add animal search page"
-git push origin frontend
-```
-
-When a feature is done, merge `frontend` into `implementation` (or open a PR). That push triggers the Azure deploy of the backend.
+To see live server data instead, configure the backend's `AZURE_DOCUMENT_DB` connection string and start it from `implementation/backend`; the backend serves the same dashboard at `http://localhost:3000` with records loaded from Azure DocumentDB.

@@ -1,0 +1,51 @@
+<header class="topbar">
+    <div class="brand">
+      <div class="brand-icon"><img src="/images/wis-logo.svg" alt="WIS wildlife logo"></div>
+      <div class="brand-text"><h1>WIS</h1><p>Monitoring & Conservation</p></div>
+    </div>
+    <div class="search-bar">
+      <i class="fas fa-search"></i>
+      <input type="text" id="globalSearch" placeholder="Search animals, zones, or IDs..." autocomplete="off" aria-controls="searchResults" aria-expanded="false">
+      <div class="search-results" id="searchResults" role="listbox" aria-label="Search results"></div>
+    </div>
+    <div class="topbar-right">
+      <div class="system-status"><span class="status-dot" id="apiStatusDot"></span><span id="apiStatusText">Checking API...</span></div>
+      <div class="notif-wrap">
+        <% const openIncidents = initialState.incidents.filter((incident) => incident.status === 'Open'); %>
+        <div class="notif-btn" id="notifBtn"><i class="fas fa-bell"></i><span class="notif-badge" id="notifBadge"><%= openIncidents.length %></span></div>
+        <div class="notif-dropdown" id="notifDropdown">
+          <div class="notif-header"><h4>Notifications</h4><span id="markAllRead">Mark all read</span></div>
+          <% if (openIncidents.length) { %>
+            <% openIncidents.slice(0, 4).forEach((incident) => { %>
+              <div class="notif-item">
+                <div class="notif-item-icon red"><i class="fas fa-exclamation-circle"></i></div>
+                <div class="notif-item-text"><strong><%= incident.animal || incident.type %></strong> <%= incident.description %><div class="notif-item-time"><%= incident.time %></div></div>
+              </div>
+            <% }); %>
+          <% } else { %>
+            <div class="notif-item"><div class="notif-item-text">No open incidents.</div></div>
+          <% } %>
+        </div>
+      </div>
+      <div class="user-profile-wrap">
+        <div class="user-profile" id="userProfileBtn">
+          <div class="user-avatar admin" id="topAvatar">AD</div>
+          <div class="user-info"><h4 id="topUserName">Admin</h4><p id="topUserRole">Admin</p></div>
+          <i class="fas fa-chevron-down chevron"></i>
+        </div>
+        <div class="profile-dropdown" id="profileDropdown">
+          <div class="dropdown-user-header"><div class="user-avatar admin" id="ddAvatar">AD</div><div><h4 id="ddName">Admin User</h4><p id="ddEmail">admin@wildlifehaven.org</p></div></div>
+          <div class="dropdown-section-title">WIS User Roles</div>
+          <div class="role-option active" data-role="admin"><div class="role-icon admin"><i class="fas fa-user-shield"></i></div><div class="role-info"><div class="role-name">Admin</div><div class="role-desc">Full system access</div></div><i class="fas fa-check role-check"></i></div>
+          <div class="role-option" data-role="dataentry"><div class="role-icon dataentry"><i class="fas fa-clipboard-list"></i></div><div class="role-info"><div class="role-name">Data Entry Operator</div><div class="role-desc">Create and update animal records</div></div><i class="fas fa-check role-check"></i></div>
+          <div class="role-option" data-role="researcher"><div class="role-icon researcher"><i class="fas fa-flask"></i></div><div class="role-info"><div class="role-name">Researcher</div><div class="role-desc">Query and export data</div></div><i class="fas fa-check role-check"></i></div>
+          <div class="role-option" data-role="government"><div class="role-icon government"><i class="fas fa-landmark"></i></div><div class="role-info"><div class="role-name">Government Official</div><div class="role-desc">Search and view records</div></div><i class="fas fa-check role-check"></i></div>
+          <div class="role-option" data-role="developer"><div class="role-icon developer"><i class="fas fa-code"></i></div><div class="role-info"><div class="role-name">Developer</div><div class="role-desc">Read access to public API</div></div><i class="fas fa-check role-check"></i></div>
+          <div class="dropdown-divider"></div>
+          <div class="dropdown-item" id="ddProfile"><i class="fas fa-user"></i> My Profile</div>
+          <div class="dropdown-item" id="ddPrefs"><i class="fas fa-cog"></i> Preferences</div>
+          <div class="dropdown-item" id="ddSignOut" style="color:#ef4444;"><i class="fas fa-sign-out-alt"></i> Sign Out</div>
+        </div>
+      </div>
+    </div>
+  </header>

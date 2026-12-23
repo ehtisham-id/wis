@@ -1,0 +1,115 @@
+<!-- ===== DASHBOARD ===== -->
+      <div class="page active" id="page-dashboard">
+        <div class="map-container">
+          <div id="map"></div>
+          <div class="animal-markers" id="animalMarkers"></div>
+          <div class="draw-banner" id="drawBanner"><i class="fas fa-draw-polygon"></i><span>Draw new zone: click points on map.</span><button id="cancelDraw">Cancel</button></div>
+          <div class="map-controls">
+            <button class="map-btn" id="zoomIn" title="Zoom In"><i class="fas fa-plus"></i></button>
+            <button class="map-btn" id="zoomOut" title="Zoom Out"><i class="fas fa-minus"></i></button>
+            <button class="map-btn" id="resetView" title="Fit All"><i class="fas fa-crosshairs"></i></button>
+            <button class="map-btn" id="addZoneBtn" title="Add Zone"><i class="fas fa-draw-polygon"></i></button>
+          </div>
+          <div class="map-controls-right">
+            <button class="map-btn" id="fullscreenBtn" title="Fullscreen"><i class="fas fa-expand"></i></button>
+          </div>
+          <div class="map-legend">
+            <div class="legend-title">Status</div>
+            <div class="map-legend-item"><span class="legend-dot healthy"></span> Healthy</div>
+            <div class="map-legend-item"><span class="legend-dot warning"></span> Warning</div>
+            <div class="map-legend-item"><span class="legend-dot critical"></span> Critical</div>
+          </div>
+        </div>
+
+        <div class="animal-panel">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <div class="panel-title-row"><h3 id="panelAnimalId">COW-001</h3><span class="health-badge healthy" id="panelHealthBadge">Healthy</span></div>
+              <div class="panel-sub" id="panelAnimalSub">Holstein Friesian · Female · 5 years</div>
+            </div>
+            <button class="close-btn" id="panelClose"><i class="fas fa-times"></i></button>
+          </div>
+          <div class="panel-tabs">
+            <div class="panel-tab active" data-ptab="overview">Overview</div>
+            <div class="panel-tab" data-ptab="health">Health</div>
+            <div class="panel-tab" data-ptab="records">Records</div>
+            <div class="panel-tab" data-ptab="location">Location</div>
+            <div class="panel-tab" data-ptab="history">History</div>
+          </div>
+          <div class="panel-body">
+            <div class="ptab-content" id="ptab-overview">
+              <div class="animal-photo"><img id="panelAnimalImg" src="" alt="Animal"></div>
+              <div class="info-section-title">Basic Information</div>
+              <table class="info-table">
+                <tr><td>Species</td><td id="infoSpecies">Cow</td></tr>
+                <tr><td>Breed</td><td id="infoBreed">Holstein Friesian</td></tr>
+                <tr><td>Gender</td><td id="infoGender">Female</td></tr>
+                <tr><td>Age</td><td id="infoAge">5 years</td></tr>
+                <tr><td>Weight</td><td id="infoWeight">480 kg</td></tr>
+                <tr><td>Zone</td><td id="infoZone">North Field</td></tr>
+                <tr><td>Tag ID</td><td id="infoTagId">COW-001</td></tr>
+              </table>
+              <div class="vitals-grid">
+                <div class="vital-card"><div class="vital-label"><i class="fas fa-heart"></i> Health</div><div class="vital-value" id="vitalHealth" style="color:#4ade80; font-size:0.95rem;">Good</div></div>
+                <div class="vital-card"><div class="vital-label"><i class="fas fa-running"></i> Activity</div><div class="vital-value" id="vitalActivity" style="font-size:0.95rem;">Grazing</div></div>
+                <div class="vital-card"><div class="vital-label"><i class="fas fa-thermometer-half"></i> Temp</div><div class="vital-value" id="vitalTemp">38.6<small>°C</small></div></div>
+                <div class="vital-card"><div class="vital-label"><i class="fas fa-heartbeat"></i> HR</div><div class="vital-value" id="vitalHR">72<small>bpm</small></div></div>
+              </div>
+            </div>
+            <div class="ptab-content" id="ptab-health" style="display:none;">
+              <div class="vitals-grid">
+                <div class="vital-card"><div class="vital-label">Health Score</div><div class="vital-value" id="healthScore">92<small>%</small></div></div>
+                <div class="vital-card"><div class="vital-label">Last Vet Check</div><div class="vital-value" style="font-size:0.85rem;">12d ago</div></div>
+              </div>
+              <div class="info-section-title">Temperature Trend</div>
+              <div style="height:120px;"><canvas id="healthTempChart"></canvas></div>
+              <div class="info-section-title">Heart Rate Trend</div>
+              <div style="height:120px;"><canvas id="healthHRChart"></canvas></div>
+            </div>
+            <div class="ptab-content" id="ptab-records" style="display:none;">
+              <div class="info-section-title">Vaccination & Medical</div>
+              <div class="record-item"><div class="record-icon"><i class="fas fa-syringe"></i></div><div class="record-info"><div class="record-name">FMD Vaccine</div><div class="record-date">2025-03-10</div></div><div class="record-status">Completed</div></div>
+              <div class="record-item"><div class="record-icon"><i class="fas fa-syringe"></i></div><div class="record-info"><div class="record-name">Brucellosis Vaccine</div><div class="record-date">2025-02-15</div></div><div class="record-status">Completed</div></div>
+              <div class="record-item"><div class="record-icon"><i class="fas fa-pills"></i></div><div class="record-info"><div class="record-name">Deworming</div><div class="record-date">2025-05-20</div></div><div class="record-status">Completed</div></div>
+            </div>
+            <div class="ptab-content" id="ptab-location" style="display:none;">
+              <div class="vitals-grid">
+                <div class="vital-card"><div class="vital-label">Current Zone</div><div class="vital-value" style="font-size:0.85rem;" id="locZone">Zone 2</div></div>
+                <div class="vital-card"><div class="vital-label">Coordinates</div><div class="vital-value" style="font-size:0.75rem;" id="locCoords">—</div></div>
+              </div>
+              <div class="info-section-title">Recent Positions</div>
+              <div id="locTrail" style="font-size:0.75rem;"></div>
+            </div>
+            <div class="ptab-content" id="ptab-history" style="display:none;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem; gap:0.5rem; flex-wrap:wrap;">
+                <div class="info-section-title" style="margin:0;">Route History</div>
+                <button class="filter-btn active" id="downloadHistoryBtn" style="padding:0.35rem 0.7rem; font-size:0.7rem;"><i class="fas fa-download"></i> Download</button>
+              </div>
+              <div id="historyStats" style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; margin-bottom:0.8rem;"></div>
+              <div style="font-size:0.72rem; color:#6b8598; margin-bottom:0.3rem;">Historical Route Map</div>
+              <div id="historyMap" style="height:180px; border-radius:10px; overflow:hidden; border:1px solid #1f333d;"></div>
+              <div class="info-section-title">Activity Timeline</div>
+              <div class="history-timeline" id="historyTimeline"></div>
+              <div style="display:flex; gap:0.5rem; margin-top:0.8rem; flex-wrap:wrap;">
+                <button class="filter-btn" style="flex:1; min-width:120px; justify-content:center;" id="playRouteBtn"><i class="fas fa-play"></i> Play Route</button>
+                <button class="filter-btn" style="flex:1; min-width:120px; justify-content:center;" id="showTrailBtn"><i class="fas fa-route"></i> Show Trail</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bottom-row">
+          <div class="card">
+            <div class="card-header"><div class="card-title"><i class="fas fa-clock"></i> Recent Activity</div><span class="card-action" id="viewAllActivity">View All</span></div>
+            <div class="activity-list" id="recentActivity"></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title"><i class="fas fa-chart-line"></i> Activity (24h)</div></div>
+            <div class="chart-wrap"><canvas id="activityChart"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title"><i class="fas fa-layer-group"></i> Zone Overview</div></div>
+            <div class="zone-grid" id="zoneGrid"></div>
+          </div>
+        </div>
+      </div>
