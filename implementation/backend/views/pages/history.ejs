@@ -1,0 +1,27 @@
+<section class="page" id="page-history">
+  <div class="page-header">
+    <div><h2>GPS Route History & Speed</h2><p>Statistics use the selected device's latest 5,000 recorded fixes</p></div>
+    <div class="page-header-actions">
+      <label class="form-label gps-history-device-label" for="gpsHistoryDevice">Device</label>
+      <select class="form-select gps-history-device-select" id="gpsHistoryDevice"><option value="">Select a GPS device</option></select>
+    </div>
+  </div>
+  <div class="stats-row gps-history-stats">
+    <div class="stat-card"><div class="stat-card-label">Recorded Fixes</div><div class="stat-card-value" id="historyFixCount">—</div></div>
+    <div class="stat-card"><div class="stat-card-label">Route Distance</div><div class="stat-card-value" id="historyDistance">—</div></div>
+    <div class="stat-card"><div class="stat-card-label">Average Speed</div><div class="stat-card-value" id="historyAverageSpeed">—</div></div>
+    <div class="stat-card"><div class="stat-card-label">Maximum Speed</div><div class="stat-card-value" id="historyMaxSpeed">—</div></div>
+    <div class="stat-card"><div class="stat-card-label">Tracking Duration</div><div class="stat-card-value" id="historyDuration">—</div></div>
+  </div>
+  <section class="card gps-speed-chart-card">
+    <div class="card-header"><div class="card-title"><i class="fas fa-gauge-high"></i> Recorded speed over time</div><span class="card-action">Speed in m/s</span></div>
+    <div class="gps-speed-chart-wrap">
+      <svg id="gpsSpeedChart" class="gps-speed-chart" role="img" aria-label="Recorded GPS speed over time" viewBox="0 0 760 260"></svg>
+      <div id="gpsSpeedChartEmpty" class="gps-chart-empty">Select a GPS device to view recorded speed.</div>
+    </div>
+  </section>
+  <section class="card gps-history-card">
+    <div class="card-header"><div class="card-title"><i class="fas fa-route"></i> Recorded GPS history</div><span class="card-action" id="gpsHistoryPageTitle">Select a GPS device</span></div>
+    <div id="gpsHistoryPageList" class="gps-history-list">History appears here after selecting a GPS device.</div>
+  </section>
+</section>

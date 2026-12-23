@@ -49,7 +49,9 @@
       button.classList.toggle('on', running);
     }
     const statusText = document.querySelector('.sim-card p');
-    if (statusText) statusText.innerHTML = `${running ? 'Live simulation running' : 'Simulation paused'}<br>Updates every 2 seconds`;
+    if (statusText) {
+      statusText.textContent = `${running ? 'Wildlife movement is demo-simulated' : 'Wildlife simulation is paused'}. Dog, cat, and cow map points use received GPS fixes only.`;
+    }
   }
 
   function renderFromState(state) {
@@ -74,6 +76,7 @@
     renderSpeciesList();
     renderAnimalsTable(activeFilter);
     renderIncidentsTable();
+    renderRecentIncidents();
     renderTasks();
     renderDevicesTable();
     renderUsersTable();
@@ -112,13 +115,32 @@
 
   function updateIncidentStats() {
     const values = document.querySelectorAll('#page-incidents .stat-card-value');
-    if (values.length < 3) return;
-    values[0].textContent = incidents.length;
-    values[1].textContent = incidents.filter((incident) => incident.status === 'Open').length;
-    values[2].textContent = incidents.filter((incident) => incident.status === 'Resolved').length;
+    if (values.length >= 3) {
+      values[0].textContent = incidents.length;
+      values[1].textContent = incidents.filter((incident) => incident.status === 'Open').length;
+      values[2].textContent = incidents.filter((incident) => incident.status === 'Resolved').length;
+    }
+    const lastUpdated = document.getElementById('incidentLastUpdated');
+    if (lastUpdated) {
+      lastUpdated.textContent = new Date().toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+    }
+    const badge = document.getElementById('notifBadge');
+    if (badge) {
+      const openCount = incidents.filter((incident) => incident.status === 'Open').length;
+      badge.textContent = String(openCount);
+      badge.style.display = openCount ? 'flex' : 'none';
+    }
   }
 
   function renderAnalytics(analytics) {
+    document.getElementById('dashboardTotal').textContent = analytics.totalAnimals;
+    document.getElementById('dashboardHealthy').textContent = analytics.healthy;
+    document.getElementById('dashboardWarning').textContent = analytics.warning;
+    document.getElementById('dashboardCritical').textContent = analytics.critical;
     document.getElementById('reportTotal').textContent = analytics.totalAnimals;
     document.getElementById('reportHealthy').textContent = analytics.healthy;
     document.getElementById('reportAvgTemp').innerHTML = `${Number(analytics.avgTemp).toFixed(1)}<small style="font-size:0.9rem;">°C</small>`;
@@ -197,6 +219,7 @@
         animal: incident.animal || '—',
         time: formatTime(incident.time),
       }));
+      renderRecentIncidents();
       tasks = taskData.items;
       devices = deviceData.items.map((device) => ({ ...device, animal: device.animal || '—' }));
       users = userData.items;

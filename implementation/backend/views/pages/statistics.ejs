@@ -1,0 +1,104 @@
+<section class="page" id="page-statistics">
+  <div class="page-header">
+    <div><h2>GPS Statistical Analytics</h2><p>Calculated from recorded GPS telemetry only. Raw GPS attributes are separated from derived statistical indicators.</p></div>
+    <div class="page-header-actions">
+      <button class="filter-btn" id="statisticsRefreshBtn" type="button"><i class="fas fa-sync"></i> Refresh</button>
+      <button class="filter-btn" id="downloadStatisticsPdfBtn" type="button"><i class="fas fa-file-pdf"></i> Download PDF</button>
+    </div>
+  </div>
+
+  <section class="card gps-stats-control-card">
+    <div class="gps-stats-control-row">
+      <label class="form-label" for="statisticsTargetSelect">Select animal or device</label>
+      <select class="form-select" id="statisticsTargetSelect"><option value="">All animals &amp; devices</option></select>
+    </div>
+    <div class="gps-chip-row" id="statisticsRangeChips" role="group" aria-label="Date range">
+      <button type="button" class="gps-chip active" data-range="all">All time</button>
+      <button type="button" class="gps-chip" data-range="24h">Last 24 hours</button>
+      <button type="button" class="gps-chip" data-range="7d">Last 7 days</button>
+      <button type="button" class="gps-chip" data-range="30d">Last 30 days</button>
+    </div>
+    <div class="gps-chip-row" id="statisticsSectionChips" role="tablist" aria-label="Statistics sections">
+      <button type="button" class="gps-chip active" data-panel="overview">Overview</button>
+      <button type="button" class="gps-chip" data-panel="movement">Movement</button>
+      <button type="button" class="gps-chip" data-panel="activity">Activity</button>
+      <button type="button" class="gps-chip" data-panel="habitat">Habitat</button>
+    </div>
+  </section>
+
+  <div id="statisticsStatus" class="gps-stats-status">Select an animal or device to calculate statistics from recorded GPS fixes.</div>
+  <div id="statisticsInsufficient" class="gps-stats-insufficient" hidden>Insufficient GPS data</div>
+
+  <div id="statisticsContent" hidden>
+    <div class="gps-stats-panel active" data-stats-panel="overview">
+      <section class="card gps-stats-card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-database"></i> Raw GPS record summary</div><span class="card-action">Raw attributes — not calculated indicators</span></div>
+        <div class="stats-row gps-stats-grid" id="statisticsRawSummary"></div>
+        <p class="gps-stats-note" id="statisticsExclusions"></p>
+      </section>
+
+      <section class="card gps-stats-card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-chart-pie"></i> Key indicators</div><span class="card-action">Calculated from valid fixes</span></div>
+        <div class="stats-row gps-stats-grid" id="statisticsOverviewStats"></div>
+      </section>
+
+      <section class="card gps-stats-card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-fire"></i> GPS location heatmap graph</div><span class="card-action">Colour shows location concentration</span></div>
+        <div class="gps-stats-heatmap-controls">
+          <div class="gps-chip-row" id="statisticsHeatmapMetricChips" role="group" aria-label="Heatmap metric">
+            <button type="button" class="gps-chip active" data-metric="count">Observation count</button>
+            <button type="button" class="gps-chip" data-metric="time">Estimated time spent</button>
+          </div>
+          <button class="filter-btn" id="statisticsShowHeatmapBtn" type="button"><i class="fas fa-map"></i> Show on Live Map</button>
+          <button class="filter-btn" id="statisticsClearHeatmapBtn" type="button"><i class="fas fa-eraser"></i> Clear map overlay</button>
+        </div>
+        <p class="gps-stats-note" id="statisticsHeatmapSummary"></p>
+        <div class="gps-heatmap-graph-wrap">
+          <canvas id="statisticsHeatmapCanvas" class="gps-heatmap-canvas" width="1000" height="460" role="img" aria-label="GPS location heatmap graph"></canvas>
+          <div class="gps-heatmap-graph-empty" id="statisticsHeatmapGraphEmpty" hidden>Insufficient GPS data</div>
+        </div>
+        <div class="gps-stats-table-wrap" id="statisticsHeatmapTable"></div>
+      </section>
+    </div>
+
+    <div class="gps-stats-panel" data-stats-panel="movement">
+      <section class="card gps-stats-card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-route"></i> Movement statistics</div><span class="card-action">Calculated indicators</span></div>
+        <div class="stats-row gps-stats-grid" id="statisticsMovementStats"></div>
+      </section>
+      <section class="card gps-stats-card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-calendar-days"></i> Distance and speed by period</div><span class="card-action">Daily · Weekly · Monthly</span></div>
+        <div class="gps-stats-series-grid">
+          <div><h4>Daily distance</h4><div class="gps-stats-table-wrap" id="statisticsDailySeries"></div></div>
+          <div><h4>Weekly distance</h4><div class="gps-stats-table-wrap" id="statisticsWeeklySeries"></div></div>
+          <div><h4>Monthly distance</h4><div class="gps-stats-table-wrap" id="statisticsMonthlySeries"></div></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="gps-stats-panel" data-stats-panel="activity">
+      <section class="card gps-stats-card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-person-running"></i> Activity statistics</div><span class="card-action">Movement threshold &amp; minimum stop duration</span></div>
+        <div class="stats-row gps-stats-grid" id="statisticsActivityStats"></div>
+        <p class="gps-stats-warning" id="statisticsActivityNote"></p>
+      </section>
+    </div>
+
+    <div class="gps-stats-panel" data-stats-panel="habitat">
+      <section class="card gps-stats-card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-draw-polygon"></i> Home range &amp; habitat</div><span class="card-action">UTM projection · Haversine distance</span></div>
+        <div class="stats-row gps-stats-grid" id="statisticsGeographyStats"></div>
+        <p class="gps-stats-note" id="statisticsProjectionNote"></p>
+      </section>
+      <section class="card gps-stats-card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-location-dot"></i> Frequently visited locations</div><span class="card-action">Repeated-location clusters</span></div>
+        <div class="gps-stats-table-wrap" id="statisticsFrequentLocations"></div>
+      </section>
+      <section class="card gps-stats-card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-mountain-sun"></i> Elevation statistics</div><span class="card-action">Raw altitude readings and calculated change</span></div>
+        <div class="stats-row gps-stats-grid" id="statisticsElevationStats"></div>
+      </section>
+    </div>
+  </div>
+</section>
+

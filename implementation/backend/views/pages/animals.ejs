@@ -1,22 +1,13 @@
-<!-- ===== ANIMALS ===== -->
-      <div class="page" id="page-animals">
-        <div class="page-header">
-          <div><h2>All Animals</h2><p>Browse and manage all monitored wildlife</p></div>
-          <div class="page-header-actions"><button class="btn-primary" id="addAnimalBtn2"><i class="fas fa-plus"></i> Add Animal</button></div>
-        </div>
-        <div class="filter-bar">
-          <button class="filter-btn active" data-filter="all"><i class="fas fa-list"></i> All</button>
-          <button class="filter-btn" data-filter="Punjab Urial">🐐 Punjab Urial</button>
-          <button class="filter-btn" data-filter="Markhor">🐐 Markhor</button>
-          <button class="filter-btn" data-filter="Snow Leopard">🐆 Snow Leopard</button>
-          <button class="filter-btn" data-filter="Himalayan Brown Bear">🐻 Himalayan Brown Bear</button>
-          <button class="filter-btn" data-filter="Sindh Ibex">🐐 Sindh Ibex</button>
-          <button class="filter-btn" data-filter="Chinkara">🦌 Chinkara</button>
-        </div>
-        <div class="data-table-wrap">
-          <table class="data-table">
-            <thead><tr><th>ID</th><th>Species</th><th>Name</th><th>Zone</th><th>Health</th><th>Activity</th><th>Temp</th><th>Heart Rate</th></tr></thead>
-            <tbody id="animalsTableBody"></tbody>
-          </table>
-        </div>
-      </div>
+<section class="page" id="page-animals">
+  <div class="page-header">
+    <div><h2>Animal Information</h2><p>Manage registered animal records and GPS device assignments</p></div>
+  </div>
+  <div class="data-table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th>Photo</th><th>Animal ID</th><th>Name</th><th>Species</th><th>Breed / Type</th><th>Gender</th><th>Age</th><th>Weight</th><th>GPS Devices</th><th>Last Seen</th><th>Action</th></tr>
+      </thead>
+      <tbody id="animalsTableBody"><tr><td colspan="11" class="gps-table-empty">Animal information appears after a device is assigned.</td></tr></tbody>
+    </table>
+  </div>
+</section>

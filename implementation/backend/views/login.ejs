@@ -1,0 +1,18 @@
+<%- include('partials/head') %>
+<body class="login-page">
+  <main class="login-card">
+    <img class="login-logo" src="/images/wis-logo.svg" alt="WIS">
+    <h1>WIS Admin Login</h1>
+    <p>Sign in to manage animal assignments and view GPS telemetry.</p>
+    <% if (error) { %><div class="login-error" role="alert"><%= error %></div><% } %>
+    <form method="post" action="/login">
+      <input type="hidden" name="returnTo" value="<%= returnTo %>">
+      <label class="form-label" for="loginEmail">Admin email</label>
+      <input class="form-input" id="loginEmail" name="email" type="email" autocomplete="username" required>
+      <label class="form-label" for="loginPassword">Password</label>
+      <input class="form-input" id="loginPassword" name="password" type="password" autocomplete="current-password" required>
+      <button class="btn-primary login-submit" type="submit">Sign in</button>
+    </form>
+  </main>
+</body>
+</html>

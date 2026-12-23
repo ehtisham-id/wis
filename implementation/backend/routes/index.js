@@ -1,31 +1,13 @@
 var express = require('express');
 var router = express.Router();
+const gpsDeviceModel = require('../models/gpsDeviceModel');
 const animalModel = require('../models/animalModel');
-const deviceModel = require('../models/deviceModel');
-const incidentModel = require('../models/incidentModel');
-const taskModel = require('../models/taskModel');
-const userModel = require('../models/userModel');
-const zoneModel = require('../models/zoneModel');
-const analyticsService = require('../services/analyticsService');
-const simulationRuntime = require('../services/simulationRuntime');
+const { species } = require('../constants/animalOptions');
 
 function getInitialState() {
   return {
-    center: [30.3753, 69.3451],
+    devices: gpsDeviceModel.findAll().map(gpsDeviceModel.toApiDevice),
     animals: animalModel.findAll(),
-    zones: zoneModel.findAll().map((zone) => ({
-      ...zone,
-      center: [zone.center.lat, zone.center.lng],
-    })),
-    incidents: incidentModel.findAll(),
-    tasks: taskModel.findAll(),
-    devices: deviceModel.findAll().map((device) => ({
-      ...device,
-      animal: device.animal || '—',
-    })),
-    users: userModel.findAll(),
-    analytics: analyticsService.getAnalytics(),
-    simulation: simulationRuntime.getStatus(),
   };
 }
 
@@ -35,7 +17,7 @@ router.get('/', function(req, res) {
     .replace(/</g, '\\u003c')
     .replace(/>/g, '\\u003e')
     .replace(/&/g, '\\u0026');
-  res.render('index', { initialState, initialStateJson });
+  res.render('index', { initialState, initialStateJson, speciesOptions: species });
 });
 
 module.exports = router;

@@ -1,3 +1,5 @@
+const { logEvent } = require('../services/eventLogger');
+
 module.exports = function errorHandler(error, req, res, next) {
   if (res.headersSent) return next(error);
 
@@ -8,7 +10,14 @@ module.exports = function errorHandler(error, req, res, next) {
       ? 'Internal server error'
       : error.message;
 
-  if (status >= 500) console.error(error);
+  if (status >= 500) {
+    logEvent('error', 'http.request.failed', {
+      requestId: req.requestId,
+      statusCode: status,
+      errorName: typeof error.name === 'string' ? error.name : 'Error',
+      errorCode: typeof error.code === 'string' ? error.code : undefined,
+    });
+  }
   res.status(status).json({
     error: message,
     ...(error.field ? { field: error.field } : {}),
