@@ -10,6 +10,43 @@ The documentation is maintained separately from the source-code branches so that
 
 The Wildlife Information System is a centralized system designed to store, organize, and provide access to wildlife information through a structured database and RESTful API. The system is intended to support wildlife research, monitoring, conservation, and decision-making.
 
+## 🖼️ Interface Screenshots
+
+<table>
+  <tr>
+    <td><img src="./resources/images/wis-login.png" alt="WIS Admin Login" width="420"></td>
+    <td><img src="./resources/images/wis-dashboard.png" alt="WIS Live GPS Dashboard" width="420"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Admin login</em></td>
+    <td align="center"><em>Live GPS Dashboard</em></td>
+  </tr>
+  <tr>
+    <td><img src="./resources/images/wis-gps-devices.png" alt="WIS GPS Devices" width="420"></td>
+    <td><img src="./resources/images/wis-route-history.png" alt="WIS GPS Route History" width="420"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>GPS Devices</em></td>
+    <td align="center"><em>Route History &amp; Speed</em></td>
+  </tr>
+  <tr>
+    <td><img src="./resources/images/wis-statistics.png" alt="WIS GPS Statistical Analytics" width="420"></td>
+    <td><img src="./resources/images/wis-heatmap.png" alt="WIS GPS Location Heatmap" width="420"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>GPS Statistical Analytics</em></td>
+    <td align="center"><em>GPS Location Heatmap</em></td>
+  </tr>
+</table>
+
+## 📡 GPS Collar Hardware
+
+<p align="center">
+  <img src="./resources/images/vertex-plus-collars.png" alt="VERTEX Plus GPS collars for wildlife tracking" width="760">
+  <br>
+  <em>Figure: VERTEX Plus collars — round collar for carnivores, oval collar for ungulates.</em>
+</p>
+
 ## 📁 Contents of This Branch
 
 This branch may contain:
