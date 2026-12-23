@@ -11,6 +11,37 @@ A centralized web-based system for storing, managing, and sharing wildlife data 
 
 ---
 
+## System Screenshots
+
+<table>
+  <tr>
+    <td><img src="./resources/images/wis-login.png" alt="WIS Admin Login" width="420"></td>
+    <td><img src="./resources/images/wis-dashboard.png" alt="WIS Live GPS Dashboard" width="420"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Admin login</em></td>
+    <td align="center"><em>Live GPS Dashboard</em></td>
+  </tr>
+  <tr>
+    <td><img src="./resources/images/wis-gps-devices.png" alt="WIS GPS Devices" width="420"></td>
+    <td><img src="./resources/images/wis-route-history.png" alt="WIS GPS Route History &amp; Speed" width="420"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>GPS Devices</em></td>
+    <td align="center"><em>Route History &amp; Speed</em></td>
+  </tr>
+  <tr>
+    <td><img src="./resources/images/wis-statistics.png" alt="WIS GPS Statistical Analytics" width="420"></td>
+    <td><img src="./resources/images/wis-heatmap.png" alt="WIS GPS Location Heatmap" width="420"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>GPS Statistical Analytics</em></td>
+    <td align="center"><em>GPS Location Heatmap</em></td>
+  </tr>
+</table>
+
+---
+
 ## About The Project
 
 Wildlife data around the world is currently scattered across spreadsheets, paper records, and isolated databases maintained by different universities, government departments, and research organizations. This fragmentation makes it difficult for researchers, veterinarians, and government agencies to access accurate, up-to-date information.
@@ -36,6 +67,17 @@ Wildlife data around the world is currently scattered across spreadsheets, paper
 - **Role-Based User Management** — Admin, Data Entry Operator, Researcher, Government Official, and Developer roles
 - **Search & Filter** — paginated search by species, location, or date range
 - **Data Export** — download search results as CSV or JSON
+- **GPS Statistical Analytics** — movement, activity, home range, heatmap, elevation, and PDF report generation from recorded telemetry
+
+---
+
+## GPS Collar Hardware
+
+<p align="center">
+  <img src="./resources/images/vertex-plus-collars.png" alt="VERTEX Plus GPS collars for wildlife tracking" width="760">
+  <br>
+  <em>Figure: VERTEX Plus collars — round collar for carnivores, oval collar for ungulates.</em>
+</p>
 
 ---
 
