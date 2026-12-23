@@ -1,0 +1,16 @@
+<!-- ===== SETTINGS ===== -->
+      <div class="page" id="page-settings">
+        <div class="page-header"><div><h2>Settings</h2><p>Configure simulation and system preferences</p></div></div>
+        <div class="settings-card">
+          <div class="settings-row"><span>Simulation Status</span><button class="toggle-btn on" id="toggleSim">ON</button></div>
+          <div class="settings-row"><span>Sensor Interval</span><select class="settings-select" id="sensorInterval"><option>5 seconds</option><option selected>10 seconds</option><option>20 seconds</option><option>30 seconds</option><option>60 seconds</option></select></div>
+          <div class="settings-row"><span>Animal Movement</span><button class="toggle-btn on settings-toggle">ON</button></div>
+          <div class="settings-row"><span>Health Simulation</span><button class="toggle-btn on settings-toggle">ON</button></div>
+          <div class="settings-row"><span>Alerts</span><button class="toggle-btn on settings-toggle">ON</button></div>
+          <div class="settings-row"><span>Movement Speed</span><select class="settings-select"><option>Slow</option><option selected>Normal</option><option>Fast</option></select></div>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <button class="btn-secondary" id="resetSimBtn" style="border-color:#ef4444; color:#ef4444;"><i class="fas fa-redo"></i> Reset Simulation</button>
+          <button class="btn-secondary" id="exportAllBtn"><i class="fas fa-database"></i> Export All Data</button>
+        </div>
+      </div>

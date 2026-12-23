@@ -1,0 +1,28 @@
+<!-- ===== USERS & ROLES ===== -->
+      <div class="page" id="page-users">
+        <div class="page-header">
+          <div><h2>User & Role Management</h2><p>WIS actors and documented access levels</p></div>
+          <div class="page-header-actions"><button class="btn-primary" id="addUserBtn"><i class="fas fa-plus"></i> Add User</button></div>
+        </div>
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Last Login</th><th>Actions</th></tr></thead>
+            <tbody id="usersTableBody"></tbody>
+          </table>
+        </div>
+        <div class="card" style="margin-top:1rem;">
+          <div class="card-header"><div class="card-title"><i class="fas fa-shield-alt"></i> Role Permissions</div></div>
+          <div style="overflow-x:auto;">
+            <table class="perm-matrix">
+              <thead><tr><th>Permission</th><th>Admin</th><th>Data Entry Operator</th><th>Researcher</th><th>Government Official</th><th>Developer</th></tr></thead>
+              <tbody>
+                <tr><td>View and search records</td><td><i class="fas fa-check perm-check"></i></td><td><i class="fas fa-check perm-check"></i></td><td><i class="fas fa-check perm-check"></i></td><td><i class="fas fa-check perm-check"></i></td><td><i class="fas fa-check perm-check"></i></td></tr>
+                <tr><td>Create and edit records</td><td><i class="fas fa-check perm-check"></i></td><td><i class="fas fa-check perm-check"></i></td><td><i class="fas fa-times perm-x"></i></td><td><i class="fas fa-times perm-x"></i></td><td><i class="fas fa-times perm-x"></i></td></tr>
+                <tr><td>Query public API</td><td><i class="fas fa-check perm-check"></i></td><td><i class="fas fa-times perm-x"></i></td><td><i class="fas fa-check perm-check"></i></td><td><i class="fas fa-times perm-x"></i></td><td><i class="fas fa-check perm-check"></i></td></tr>
+                <tr><td>Export data</td><td><i class="fas fa-check perm-check"></i></td><td><i class="fas fa-times perm-x"></i></td><td><i class="fas fa-check perm-check"></i></td><td><i class="fas fa-times perm-x"></i></td><td><i class="fas fa-times perm-x"></i></td></tr>
+                <tr><td>Manage users and configuration</td><td><i class="fas fa-check perm-check"></i></td><td><i class="fas fa-times perm-x"></i></td><td><i class="fas fa-times perm-x"></i></td><td><i class="fas fa-times perm-x"></i></td><td><i class="fas fa-times perm-x"></i></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>

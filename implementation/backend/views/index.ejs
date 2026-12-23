@@ -1,0 +1,28 @@
+<%- include('partials/head') %>
+<body>
+  <script>window.WIS_INITIAL_STATE = <%- initialStateJson %>;</script>
+  <div class="app">
+    <%- include('partials/header') %>
+    <div class="main">
+      <%- include('partials/sidebar') %>
+      <main class="content">
+        <%- include('pages/dashboard') %>
+        <%- include('pages/animals') %>
+        <%- include('pages/map') %>
+        <%- include('pages/incidents') %>
+        <%- include('pages/reports') %>
+        <%- include('pages/devices') %>
+        <%- include('pages/users') %>
+        <%- include('pages/integrations') %>
+        <%- include('pages/settings') %>
+        <%- include('pages/api') %>
+        <%- include('pages/tasks') %>
+        <%- include('pages/patrol') %>
+      </main>
+    </div>
+  </div>
+  <%- include('partials/modals') %>
+  <script src="/scripts/dashboard.js"></script>
+  <script src="/index.js"></script>
+</body>
+</html>

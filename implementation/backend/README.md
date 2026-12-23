@@ -1,160 +1,108 @@
-# WIS — `backend` Branch
+# WIS Backend
 
-REST API for the **Wildlife Information System (WIS)**, built with **Node.js** and **Express**. It stores and serves animal profiles, movement tracking, DNA and health records, with JWT authentication and role-based access. The [`../frontend`](../frontend) web UI and external apps use it.
+The WIS backend is a Node.js and Express application that serves the wildlife dashboard with EJS and exposes a JSON API under `/api`. It uses Azure DocumentDB (MongoDB-compatible) for persistence, loads existing records at startup, seeds empty collections, and runs a background animal simulator whose changes are persisted.
 
-> API spec and data model: [`documentation`](https://github.com/ehtisham-id/wis/tree/documentation) branch (SRS Ch. 3–5) · ER / class / sequence diagrams: [`artifacts`](https://github.com/ehtisham-id/wis/tree/artifacts) branch
+## Requirements and startup
 
----
+Requires Node.js 22.x and npm.
 
-## Structure
-
-```
-implementation/backend/
-├── bin/www               # entry point — creates HTTP server on PORT (default 3000)
-├── app.js                # Express app: middleware + route mounting
-├── routes/
-│   ├── index.js          # /
-│   └── users.js          # /users
-├── public/               # static files served at /
-│   ├── index.html
-│   └── stylesheets/style.css
-├── package.json
-└── package-lock.json
-```
-
-### Planned layout
-
-```
-├── config/               # DB connection, env loading
-├── middleware/           # auth (JWT verify), role check, error handler
-├── models/               # Animal, Movement, Health, DNA, User queries
-├── controllers/          # request handling per resource
-└── routes/               # auth, animals, movements, users
-```
-
----
-
-## Tech Stack
-
-| Purpose | Package / Tool | Status |
-|---|---|---|
-| Runtime | Node.js 22.x | ✅ |
-| Web framework | Express 4 | ✅ |
-| Request logging | morgan | ✅ |
-| Cookies | cookie-parser | ✅ |
-| Database | PostgreSQL (`pg`) | Planned |
-| Auth | JSON Web Tokens (`jsonwebtoken`), `bcrypt` | Planned |
-| CSV upload | `multer` + CSV parser | Planned |
-| Config | `dotenv` | Planned |
-
----
-
-## Getting Started
-
-**Requirements:** Node.js 22.x, npm. PostgreSQL once the database layer is added.
-
-```bash
-git checkout backend
-cd implementation/backend
+```powershell
+cd implementation\backend
 npm install
-npm start                 # http://localhost:3000
+npm start
 ```
 
-Change the port with `PORT` (PowerShell: `$env:PORT=4000; npm start` · bash: `PORT=4000 npm start`).
+Create `implementation/backend/.env` with the Azure DocumentDB MongoDB connection string:
 
-Debug logging: `$env:DEBUG="backend:*"; npm start`
+```text
+AZURE_DOCUMENT_DB=<Azure DocumentDB MongoDB connection string>
+AZURE_DOCUMENT_DB_NAME=wis
+```
 
-### Environment variables (planned)
+`AZURE_DOCUMENT_DB_NAME` is optional and defaults to `wis`. The application connects and initializes collections before listening on `http://localhost:3000` by default. Set `PORT` to use a different port. Startup fails explicitly if the connection string is missing or the database is unreachable, and reports the underlying connection error. The tests use in-memory models and do not require Azure.
 
-Create `implementation/backend/.env`. Never commit it.
+Run the tests with:
 
-| Variable | Example | Used for |
+```powershell
+npm test
+```
+
+## Project layout
+
+```text
+backend/
+├── app.js
+├── bin/www
+├── controllers/       # API request handlers
+├── data/
+│   ├── documentDb.js  # Azure DocumentDB connection, seed/load, and writes
+│   └── store.js       # initial seed records
+├── exceptions/        # API error type
+├── middleware/       # CORS, API 404, and error handling
+├── models/            # model access with in-memory cache
+├── public/
+│   ├── images/
+│   ├── index.js       # API data loading and refresh
+│   ├── scripts/       # dashboard interactions
+│   └── stylesheets/
+├── routes/            # server-rendered pages and /api routes
+├── services/          # validation, domain logic, simulation
+├── tests/
+└── views/
+    ├── index.ejs
+    ├── pages/         # dashboard sections
+    └── partials/      # shared head, header, sidebar, and modals
+```
+
+The EJS dashboard is rendered at `/`. The page route passes current animals, incidents, tasks, devices, users, zones, analytics, and simulation status to the view. Browser code refreshes those records from the API while the app is running.
+
+## API routes
+
+All endpoints below are mounted under `/api`.
+
+| Method | Path | Purpose |
 |---|---|---|
-| `PORT` | `3000` | Server port |
-| `DATABASE_URL` | `postgres://user:pass@localhost:5432/wis` | PostgreSQL connection |
-| `JWT_SECRET` | long random string | Signing tokens |
-| `JWT_EXPIRES_IN` | `1h` | Token lifetime |
+| GET | `/health` | API status |
+| GET, POST | `/animals` | List/filter animals; create an animal |
+| GET | `/animals/:id` | Animal details |
+| GET | `/animals/:id/history` | GPS points and route summary |
+| GET | `/observations` | Generated sensor observation series |
+| GET | `/alerts` | List/filter incidents |
+| POST | `/incidents` | Create an incident |
+| PATCH | `/incidents/:id` | Resolve an incident |
+| GET | `/analytics` | Aggregate animal and activity metrics |
+| GET, PATCH | `/simulation` | Read or change simulator state |
+| GET, POST | `/tasks` | List or create tasks |
+| PATCH | `/tasks/:id` | Update task completion |
+| GET, POST | `/devices` | List or register devices |
+| GET, POST | `/users` | List or create users |
+| GET, POST | `/zones` | List or create zones |
 
----
+Animal list filters are `species`, `health`, `zoneId`, and `search`; pagination uses `limit` and `cursor`. Animal history and observations accept `from` and `to` date filters. Observations also accept `animalId` and `metric` (`temp`, `hr`, or `movement`). Alerts accept `status` (`Open` or `Resolved`).
 
-## API
+List responses use `items` and `total`, except animals which also return `nextCursor`; zones return `items`. Validation errors return status `400` with an `error` and `field`, missing resources return `404`, and duplicate device IDs or user emails return `409`. Created records return `201`.
 
-### Available now
+## `api-structure.json` compatibility
 
-| Method | Endpoint | Response |
-|---|---|---|
-| `GET` | `/` | Static `public/index.html` |
-| `GET` | `/users` | Placeholder text |
+The API currently implements every resource route listed in `../prototype/api-structure.json`, including the documented list wrappers, animal history, observations, analytics, and entity creation/update operations. It is not a complete match to the contract:
 
-### Planned
-
-All `/api` routes except login need `Authorization: Bearer <token>`.
-
-| Method | Endpoint | Description | Roles |
-|---|---|---|---|
-| `POST` | `/api/auth/login` | Log in, returns JWT | Public |
-| `GET` | `/api/animals` | List / search (species, location, date range, pagination) | All |
-| `GET` | `/api/animals/:id` | One animal | All |
-| `POST` | `/api/animals` | Create animal | Admin, Data Entry |
-| `PUT` | `/api/animals/:id` | Update animal | Admin, Data Entry |
-| `DELETE` | `/api/animals/:id` | Delete animal | Admin |
-| `GET` | `/api/animals/:id/movements` | Movement history | All |
-| `POST` | `/api/movements/upload` | Bulk CSV movement upload | Admin, Data Entry |
-| `GET` | `/api/animals/:id/health` | Health / vet records | All |
-| `GET` | `/api/animals/:id/dna` | DNA records | All |
-| `POST` | `/api/users` | Create user with role | Admin |
-
-### Response conventions
-
-| Status | When |
+| Contract item | Backend status |
 |---|---|
-| `200` / `201` | Success / created |
-| `400` | Validation error, e.g. missing species. Body: `{ "error": "...", "field": "..." }` |
-| `401` | Missing or invalid token |
-| `403` | Valid token, role not allowed |
-| `404` | Record not found |
-| `500` | Server error. Don't leak stack traces |
+| Bearer-token authentication | Not implemented; API requests are currently unauthenticated |
+| User role enum (`Administrator`, `Field Officer`, `Researcher`, `Veterinarian`) | Does not match; the backend accepts `Admin`, `Data Entry Operator`, `Researcher`, `Government Official`, and `Developer` |
+| `GET /api/health` | Implemented, but not listed in the contract |
+| `PATCH /api/incidents/:id` | Implemented as incident resolution, but not listed in the contract |
+| `GET` and `PATCH /api/simulation` | Implemented, but not listed in the contract |
+| `frontendExports` | These are client-side prototype exports, not backend API endpoints |
 
-These match test cases TC-01 to TC-12 on the `testing` branch.
+The contract currently describes a target authentication and role model that differs from the running prototype. Treat the runtime routes and validations as authoritative until the contract and implementation are intentionally reconciled.
 
----
+## Runtime and data
 
-## Deployment
+The backend stores animals, zones, incidents, tasks, devices, users, and animal histories in separate DocumentDB collections. Startup inserts seed records only if the corresponding collection is empty; it then loads collection contents into the model cache. Existing database records are not overwritten by the seed data. API writes are persisted before success is returned, and animal simulation changes and movement history are written to the database.
 
-The backend is the part that gets deployed. [`.github/workflows/implementation_wis.yml`](../../.github/workflows/implementation_wis.yml) runs on every push to **`implementation`** (not `backend`):
+The backend requires `AZURE_DOCUMENT_DB` at startup. `AZURE_DOCUMENT_DB_NAME` optionally selects the database and defaults to `wis`. Set the DocumentDB connection string with `retryWrites=false` if your connection string supports that option; the MongoDB client is also configured with retryable writes disabled.
 
-1. `npm ci` in `implementation/backend`, then `npm test` (if a `test` script exists)
-2. Deploy this folder to the Azure Web App **`wis`** (Production slot)
+The standalone frontend sample remains independent and uses `implementation/frontend/data/sample-data.json`. Authentication and authorization are not implemented. The prototype is not production-ready.
 
-Before merging into `implementation`:
-- Commit `package-lock.json` along with `package.json`. Otherwise `npm ci` fails.
-- Read the port from `process.env.PORT` (already done in `bin/www`). Azure sets it.
-- Put secrets (`DATABASE_URL`, `JWT_SECRET`) in Azure App Service → **Configuration**, not in code.
-
----
-
-## Known Issues
-
-- `routes/index.js` calls `res.render('index')`, but no view engine is configured. It works only because `public/index.html` is served first by `express.static`. Replace it with an API health route (e.g. `GET /api/health`) or remove it.
-- There's no `test` script yet, so the CI test step is skipped.
-
----
-
-## Branch Workflow
-
-```
-backend ──► implementation ──► testing ──► master
-                 │
-                 └──► Azure (auto-deploy)
-```
-
-```bash
-git checkout backend
-git pull origin implementation       # stay in sync with frontend changes
-# ...build API...
-git add implementation/backend
-git commit -m "feat: add animals CRUD endpoints"
-git push origin backend
-```
-
-When an endpoint is ready, merge `backend` into `implementation` (or open a PR), then test it on `testing`.
+The prototype CORS middleware allows all origins. Restrict it, and add authentication and authorization, before production use.

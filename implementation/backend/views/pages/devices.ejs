@@ -1,0 +1,22 @@
+<!-- ===== DEVICES & SENSORS ===== -->
+      <div class="page" id="page-devices">
+        <div class="page-header">
+          <div><h2>Device & Sensor Management</h2><p>Collars, telemetry, battery, connectivity</p></div>
+          <div class="page-header-actions">
+            <button class="filter-btn active" id="refreshDevicesBtn"><i class="fas fa-sync"></i> Refresh</button>
+            <button class="btn-primary" id="addDeviceBtn"><i class="fas fa-plus"></i> Add Device</button>
+          </div>
+        </div>
+        <div class="device-grid">
+          <div class="device-stat"><div class="device-stat-icon" style="background:rgba(74,222,128,0.15); color:#4ade80;"><i class="fas fa-satellite-dish"></i></div><div class="device-stat-info"><h4>Total Devices</h4><div class="val">216</div></div></div>
+          <div class="device-stat"><div class="device-stat-icon" style="background:rgba(74,222,128,0.15); color:#4ade80;"><i class="fas fa-check-circle"></i></div><div class="device-stat-info"><h4>Online</h4><div class="val" style="color:#4ade80;">198</div></div></div>
+          <div class="device-stat"><div class="device-stat-icon" style="background:rgba(249,115,22,0.15); color:#f97316;"><i class="fas fa-exclamation-triangle"></i></div><div class="device-stat-info"><h4>Warning</h4><div class="val" style="color:#f97316;">18</div></div></div>
+          <div class="device-stat"><div class="device-stat-icon" style="background:rgba(239,68,68,0.15); color:#ef4444;"><i class="fas fa-battery-quarter"></i></div><div class="device-stat-info"><h4>Low Battery</h4><div class="val" style="color:#ef4444;">12</div></div></div>
+        </div>
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Device ID</th><th>Animal</th><th>Type</th><th>Battery</th><th>Signal</th><th>Status</th><th>Last Seen</th><th>Action</th></tr></thead>
+            <tbody id="devicesTableBody"></tbody>
+          </table>
+        </div>
+      </div>

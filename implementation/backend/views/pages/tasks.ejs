@@ -1,0 +1,19 @@
+<!-- ===== FIELD TASKS ===== -->
+      <div class="page" id="page-tasks">
+        <div class="page-header"><div><h2>Field Tasks</h2><p>Today's assignments and urgent alerts</p></div></div>
+        <div class="field-alert-card">
+          <div class="field-alert-icon"><i class="fas fa-exclamation-triangle"></i></div>
+          <div class="field-alert-info"><h4>Urgent: SNOW-001 showing abnormal movement</h4><p>Khunjerab National Park · Detected 24 minutes ago</p></div>
+          <button class="field-alert-action" id="respondAlertBtn">Respond</button>
+        </div>
+        <div class="stats-row">
+          <div class="stat-card"><div class="stat-card-label">Today's Tasks</div><div class="stat-card-value" id="taskTotal"><%= initialState.tasks.length %></div><div class="stat-card-sub"><span id="taskDone"><%= initialState.tasks.filter((task) => task.done).length %></span> completed</div></div>
+          <div class="stat-card"><div class="stat-card-label">Pending</div><div class="stat-card-value" style="color:#f97316;" id="taskPending"><%= initialState.tasks.filter((task) => !task.done).length %></div><div class="stat-card-sub">need attention</div></div>
+          <div class="stat-card"><div class="stat-card-label">Active Alerts</div><div class="stat-card-value" style="color:#ef4444;"><%= initialState.incidents.filter((incident) => incident.status === 'Open').length %></div><div class="stat-card-sub">high priority</div></div>
+          <div class="stat-card"><div class="stat-card-label">Distance</div><div class="stat-card-value">12.4<small style="font-size:0.9rem;">km</small></div><div class="stat-card-sub">today</div></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title"><i class="fas fa-list-check"></i> Task List</div><button class="filter-btn active" id="addTaskBtn"><i class="fas fa-plus"></i> Add Task</button></div>
+          <div id="taskListContainer"></div>
+        </div>
+      </div>

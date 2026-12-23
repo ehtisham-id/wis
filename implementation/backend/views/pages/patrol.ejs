@@ -1,0 +1,25 @@
+<!-- ===== PATROL ===== -->
+      <div class="page" id="page-patrol">
+        <div class="page-header">
+          <div><h2>Patrol Route</h2><p>Your assigned patrol for today</p></div>
+          <div class="page-header-actions">
+            <button class="filter-btn" id="editPatrolBtn"><i class="fas fa-edit"></i> Edit Route</button>
+            <button class="btn-primary" id="startPatrolBtn"><i class="fas fa-play"></i> Start Patrol</button>
+          </div>
+        </div>
+        <div class="map-container" style="flex:1; min-height:400px;">
+          <div id="mapPatrol"></div>
+          <div class="draw-banner" id="patrolDrawBanner"><i class="fas fa-route"></i><span>Click points to add waypoints. Double-click to finish.</span><button id="cancelPatrolDraw">Cancel</button></div>
+          <div class="map-controls">
+            <button class="map-btn" id="zoomInPatrol"><i class="fas fa-plus"></i></button>
+            <button class="map-btn" id="zoomOutPatrol"><i class="fas fa-minus"></i></button>
+            <button class="map-btn" id="resetPatrolView"><i class="fas fa-crosshairs"></i></button>
+          </div>
+          <div class="map-legend">
+            <div class="legend-title">Route Markers</div>
+            <div class="map-legend-item"><span class="legend-dot healthy"></span> Start Point</div>
+            <div class="map-legend-item"><span class="legend-dot warning"></span> Checkpoints</div>
+            <div class="map-legend-item"><span class="legend-dot critical"></span> End Point</div>
+          </div>
+        </div>
+      </div>
